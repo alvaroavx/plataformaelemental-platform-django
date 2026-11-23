@@ -948,6 +948,22 @@ class PersonasOrganizacionesTests(TestCase):
         self.assertNotContains(response, 'value="agregar_rol"')
         self.assertNotContains(response, self.estudiante.email)
 
+    def test_paginas_operativas_sin_sesion_redirigen_al_login_con_next(self):
+        self.client.logout()
+        rutas = (
+            reverse("asistencias:asistencias_list"),
+            reverse("asistencias:sesion_detail", args=[self.sesion_profesor.pk]),
+            reverse("personas:persona_detail", args=[self.profesor.pk]),
+            reverse("personas:mis_cobros", args=[self.profesor.pk]),
+        )
+        for ruta in rutas:
+            with self.subTest(ruta=ruta):
+                destino = f"{ruta}?organizacion={self.org.pk}&periodo_mes=3"
+                respuesta = self.client.get(destino, follow=True)
+                self.assertEqual(len(respuesta.redirect_chain), 1)
+                self.assertEqual(respuesta.request["PATH_INFO"], reverse("login"))
+                self.assertEqual(respuesta.context["request"].GET["next"], destino)
+
     def test_editar_mi_perfil_limita_la_escritura_a_datos_propios(self):
         self.profesor.user = get_user_model().objects.create_user(
             "profesor_perfil", email="acceso@example.com",

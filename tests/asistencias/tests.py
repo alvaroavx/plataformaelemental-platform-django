@@ -3038,6 +3038,52 @@ class SprintDosDominioAsistenciasTests(TestCase):
         )
         self.assertEqual(response.status_code, 403)
 
+    def test_profesora_puede_quitar_asistente_solo_de_su_sesion(self):
+        pago = self._crear_pago()
+        asistencia = Asistencia.objects.create(sesion=self.sesion, persona=self.estudiante)
+        asignar_consumo_asistencia(asistencia)
+        self.assertTrue(AttendanceConsumption.objects.filter(asistencia=asistencia, pago=pago).exists())
+        sesion_ajena = SesionClase.objects.create(disciplina=self.disciplina, fecha=date(2026, 7, 16))
+        asistencia_ajena = Asistencia.objects.create(sesion=sesion_ajena, persona=self.estudiante)
+        url = reverse("asistencias:sesion_detail", args=[self.sesion.pk])
+        self.client.force_login(self.profesor_no_asignado)
+        self.assertEqual(self.client.post(url, {
+            "eliminar_asistente": "1", "asistencia_id": asistencia.pk,
+        }).status_code, 404)
+        self.client.force_login(self.profesor_asignado)
+        detalle = self.client.get(url)
+        self.assertContains(detalle, 'id="accionesAsistenteModal"')
+        self.assertContains(detalle, 'name="eliminar_asistente"')
+        self.assertFalse(detalle.context["puede_liberar_clase"])
+        self.assertEqual(self.client.post(url, {
+            "eliminar_asistente": "1", "asistencia_id": asistencia_ajena.pk,
+        }).status_code, 404)
+        with self.captureOnCommitCallbacks(execute=True):
+            respuesta = self.client.post(url, {
+                "eliminar_asistente": "1", "asistencia_id": asistencia.pk,
+            })
+        self.assertRedirects(respuesta, url)
+        self.assertFalse(Asistencia.objects.filter(pk=asistencia.pk).exists())
+        self.assertTrue(Asistencia.objects.filter(pk=asistencia_ajena.pk).exists())
+        self.assertFalse(AttendanceConsumption.objects.filter(asistencia_id=asistencia.pk).exists())
+        self.assertTrue(Payment.objects.filter(pk=pago.pk).exists())
+        self.assertTrue(AuditLog.objects.filter(
+            usuario=self.profesor_asignado,
+            objeto_id=str(asistencia.pk),
+            resumen="Asistente eliminado de sesión",
+        ).exists())
+
+    def test_profesora_no_puede_borrar_asistencia_con_historial_de_liberacion(self):
+        asistencia = Asistencia.objects.create(sesion=self.sesion, persona=self.estudiante)
+        liberacion, _ = liberar_clase(asistencia=asistencia, motivo="Excepción autorizada", usuario=self.admin)
+        self.client.force_login(self.profesor_asignado)
+        url = reverse("asistencias:sesion_detail", args=[self.sesion.pk])
+        for accion in ("eliminar_asistente", "revertir_clase_liberada"):
+            self.assertEqual(self.client.post(url, {
+                accion: "1", "asistencia_id": asistencia.pk,
+            }).status_code, 403)
+        self.assertTrue(ClaseLiberada.objects.filter(pk=liberacion.pk).exists())
+
     def test_profesora_asignada_no_puede_liberar_clase_tras_retiro_del_portal(self):
         asistencia = Asistencia.objects.create(sesion=self.sesion, persona=self.estudiante)
         self.client.force_login(self.profesor_asignado)

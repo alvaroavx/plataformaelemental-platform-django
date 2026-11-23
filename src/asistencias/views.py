@@ -1251,20 +1251,27 @@ def sesion_detail(request, pk):
                         messages.success(request, "Persona creada y asignada como estudiante de la sesión.")
                     return redirect(_url_con_filtros(request, "asistencias:sesion_detail", pk=sesion.pk))
         elif "eliminar_asistente" in request.POST:
-            if not puede_registrar:
+            if not puede_agregar:
                 raise PermissionDenied("No tienes permisos para quitar asistentes de esta sesión.")
-            asistencia = get_object_or_404(Asistencia, pk=request.POST.get("asistencia_id"), sesion=sesion)
-            persona_nombre = str(asistencia.persona)
-            registrar_auditoria(
-                usuario=request.user,
-                accion=AuditLog.ACCION_ELIMINAR,
-                dominio="asistencias",
-                objeto=asistencia,
-                organizacion=sesion.disciplina.organizacion,
-                resumen="Asistente eliminado de sesión",
-                metadata=_metadata_asistencia(asistencia),
-            )
-            asistencia.delete()
+            with transaction.atomic():
+                asistencia = get_object_or_404(
+                    Asistencia.objects.select_for_update().select_related("persona"),
+                    pk=request.POST.get("asistencia_id"),
+                    sesion=sesion,
+                )
+                if not puede_administrar and hasattr(asistencia, "clase_liberada"):
+                    raise PermissionDenied("Administración debe revisar las asistencias con historial de liberación.")
+                persona_nombre = str(asistencia.persona)
+                registrar_auditoria(
+                    usuario=request.user,
+                    accion=AuditLog.ACCION_ELIMINAR,
+                    dominio="asistencias",
+                    objeto=asistencia,
+                    organizacion=sesion.disciplina.organizacion,
+                    resumen="Asistente eliminado de sesión",
+                    metadata=_metadata_asistencia(asistencia),
+                )
+                asistencia.delete()
             messages.success(request, f"Asistente quitado de la sesión: {persona_nombre}.")
             return redirect(_url_con_filtros(request, "asistencias:sesion_detail", pk=sesion.pk))
         elif "cambiar_estado" in request.POST:
@@ -1402,6 +1409,7 @@ def sesion_detail(request, pk):
     for asistencia in asistencias:
         consumo = getattr(asistencia, "consumo_financiero", None)
         liberacion = getattr(asistencia, "clase_liberada", None)
+        asistencia.puede_quitar = puede_agregar and (puede_administrar or liberacion is None)
         asistencia.clase_liberada_activa = bool(liberacion and liberacion.revertida_en is None)
         if asistencia.clase_liberada_activa:
             asistencia.estado_financiero_label = "Liberada"
@@ -1439,7 +1447,7 @@ def sesion_detail(request, pk):
             "puede_registrar_asistencia": puede_registrar,
             "puede_agregar_asistentes": puede_agregar,
             "puede_liberar_clase": puede_liberar,
-            "puede_quitar_asistente": puede_registrar,
+            "puede_quitar_asistente": puede_agregar,
             "sesion_anterior_url": sesion_anterior_url,
             "sesion_siguiente_url": sesion_siguiente_url,
             "back_url": request.META.get("HTTP_REFERER")

@@ -146,8 +146,8 @@ class PermisosProfesorForm(forms.Form):
         required=False,
         label="Gestionar asistencia de mis sesiones",
         help_text=(
-            "Permite abrir las sesiones asignadas y agregar alumnos ya vinculados a la disciplina. "
-            "No permite crear personas, quitar asistentes ni editar la sesión."
+            "Permite abrir las sesiones asignadas, agregar estudiantes activos de la organización "
+            "y quitar asistentes. Crear personas, editar la sesión y liberar clases requieren otros permisos."
         ),
         widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
     )

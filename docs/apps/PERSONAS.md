@@ -87,6 +87,9 @@ Debe concentrar:
   a 390 y 1440 px. Se comprobó el orden de las secciones, la ausencia de
   desborde horizontal, el tamaño de las acciones principales y la fecha
   precargada en el formulario.
+- El detalle personal y **Mis cobros** requieren sesión iniciada. Una visita
+  anónima redirige al login con la ruta original como `next`. Con sesión
+  iniciada se aplican los permisos y el alcance por organización del recurso.
 - El perfil completo sigue protegido para administración. Como excepción,
   una persona autenticada con rol Profesor activo puede abrir solo su propio
   perfil con una organización seleccionada donde tenga ese rol y registrar allí

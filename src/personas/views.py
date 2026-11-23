@@ -859,6 +859,7 @@ def mi_perfil_editar(request):
     })
 
 
+@login_required
 def persona_detail(request, pk, *, solo_cobros=False):
     context = _base_context(request)
     organizacion = organizacion_desde_request(request)

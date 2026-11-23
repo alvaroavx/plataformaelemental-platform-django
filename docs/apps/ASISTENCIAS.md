@@ -19,13 +19,13 @@ Lo que existe (verificado en `src/asistencias/views.py`, `src/asistencias/select
 - `GET /asistencias/sesiones/<id>/` se abre si el usuario administra sesiones de
   la organización o si es profesor asignado a esa sesión con la capacidad
   `agregar_asistentes_propios`. En otro caso responde `404`.
-- El profesor asignado solo puede agregar asistentes (formulario HTML y
+- El profesor asignado puede agregar asistentes (formulario HTML y
   endpoints JSON `asistentes/buscar/` y `asistentes/agregar/`). Puede buscar a
   cualquier persona activa con rol `ESTUDIANTE` activo en la organización real
   de la sesión. Al agregarla se crea o activa su `AlumnoDisciplina` de forma
   atómica y auditada (ADR 0024).
 - El profesor no puede crear personas, editar/eliminar la sesión, cambiar su
-  estado, quitar asistentes, corregir estados de asistencia (el endpoint
+  estado, corregir estados de asistencia (el endpoint
   `.../estado/` responde `403 PERMISO_DENEGADO`), liberar clases ni ver estado
   financiero (`estado_financiero` llega como `null`, salvo `liberada`).
 - Ambas capacidades se configuran por organización y rol en
@@ -274,11 +274,13 @@ flowchart TD
   previa ni asistencia histórica. El POST vuelve a comprobar sesión,
   organización, rol activo y asignación de la profesora, y crea o activa la
   matrícula de disciplina dentro de la misma operación.
-- Quitar asistentes y corregir estados requiere `administrar_sesiones`; liberar
-  o revertir una clase individual requiere `liberar_clase` (solo admin). Un
-  profesor asignado no puede hacerlo (ver ADR 0019). Ambas operaciones son
-  atómicas; quitar audita los IDs antes de borrar la asistencia y liberar
-  conserva `ClaseLiberada` y recalcula el consumo mediante el servicio de dominio.
+- Con el permiso de gestionar asistencia propia, el profesor puede quitar
+  asistentes de sus sesiones asignadas desde el detalle, con confirmación en
+  escritorio y móvil. La eliminación audita la asistencia y quita su consumo,
+  mientras conserva el pago y la matrícula. Las asistencias con historial de
+  liberación requieren intervención de administración (ADR 0026).
+- Corregir estados requiere `administrar_sesiones`. Liberar o revertir una clase
+  requiere `liberar_clase`, reservado a administración.
 - La vista de profesores muestra solo profesores con asistencias o sesiones activas en el periodo.
 - La vista de profesores debe mostrar cards resumen del periodo con alumnos unicos, sesiones realizadas, asistencias del mes y profesores activos, respetando la organizacion seleccionada.
 - La tabla de profesores debe mostrar la organizacion como badge junto al nombre, no como columna independiente, y debe incluir pago bruto, retencion SII en monto y pago neto calculados desde `PersonaRol.valor_clase` y `PersonaRol.retencion_sii` de esa organizacion.

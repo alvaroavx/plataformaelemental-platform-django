@@ -356,7 +356,7 @@
               {% endif %}
             </td>
             <td class="text-end">
-              {% if puede_liberar_clase or puede_quitar_asistente %}
+              {% if puede_liberar_clase or item.puede_quitar %}
                 <button
                   class="btn btn-sm btn-outline-secondary asistencia-actions-trigger d-md-none"
                   type="button"
@@ -390,7 +390,7 @@
                       </form>
                     {% endif %}
                   {% endif %}
-                  {% if puede_quitar_asistente %}
+                  {% if item.puede_quitar %}
                     <form method="post" onsubmit="return window.confirm('Se eliminará este asistente de la sesión. ¿Continuar?');">
                       {% csrf_token %}
                       <input type="hidden" name="asistencia_id" value="{{ item.pk }}">
@@ -413,7 +413,6 @@
 {% endblock %}
 
 {% block modals %}
-{% if puede_administrar_sesion %}
 {% if puede_liberar_clase or puede_quitar_asistente %}
 <div class="modal fade" id="accionesAsistenteModal" tabindex="-1" aria-labelledby="accionesAsistenteModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
@@ -452,7 +451,6 @@
     </div>
   </div>
 </div>
-{% endif %}
 {% endif %}
 {% if puede_administrar_sesion %}
 <div class="modal fade" id="nuevaPersonaSesionModal" tabindex="-1" aria-labelledby="nuevaPersonaSesionModalLabel" aria-hidden="true">
