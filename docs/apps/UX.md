@@ -80,7 +80,13 @@ estados o acciones. Estas páginas conservan su densidad y componentes propios;
 la regla unifica jerarquía y acabado, no fuerza composiciones idénticas.
 
 ## Login
-El login usa una pantalla limpia y centrada con el nombre `Elemental Apps`.
+El acceso público presenta «Clases, asistencia y pagos» junto a formas
+abstractas en azul, cian, naranja y verde del isotipo. En escritorio, la
+presentación queda a la izquierda y el acceso de `Elemental Apps` a la derecha.
+En pantallas estrechas, la presentación se compacta sobre el formulario.
+El acceso de emergencia conserva su composición centrada.
+La revisión local en Chrome comprobó la colocación del formulario y la ausencia
+de desborde horizontal a 320, 390 y 1440 px en ambos temas.
 
 El tema oscuro utiliza un fondo azul profundo continuo, superficies elevadas y
 texto de alto contraste; no conserva el lienzo claro del tema diurno. Los
@@ -89,7 +95,7 @@ oscura sin cambiar sus acciones ni la política de autenticación.
 
 Reglas:
 - Google muestra el texto explicativo, un botón visible `Continuar con Google` con identificador gráfico de Google y un isotipo Elemental ampliado cuando `GOOGLE_AUTH_ENABLED=true`; no repite el nombre de la plataforma dentro de la tarjeta.
-- La pantalla pública `personas/solicitar-acceso/` usa la misma composición centrada del login, con un isotipo Elemental más pequeño, tarjeta de estado y acciones a ancho completo. Conserva el texto aprobado del flujo de solicitud.
+- La pantalla pública `personas/solicitar-acceso/` usa una composición centrada, con un isotipo Elemental más pequeño, tarjeta de estado y acciones a ancho completo. Conserva el texto aprobado del flujo de solicitud.
 - El inicio Google es POST con CSRF; `next` se valida en servidor y no acepta destinos externos. El servidor fija los scopes, `access_type=online` y `process=login`.
 - Mientras `GOOGLE_AUTH_ENFORCED=false`, el formulario local existente sigue disponible. Cuando se fuerza Google, el acceso local operacional se oculta y rechaza POST.
 - La ruta no enlazada `/accounts/emergencia/` mantiene recuperacion local solo para superusuarios.

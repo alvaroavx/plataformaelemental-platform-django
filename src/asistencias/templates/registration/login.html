@@ -19,6 +19,81 @@
     width: min(100%, 420px);
   }
 
+  .login-page--portada {
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(1.5rem, 5vw, 5rem);
+    align-content: center;
+    padding: clamp(1rem, 4vw, 4rem);
+  }
+
+  .login-portada {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    width: min(100%, 42rem);
+    padding: clamp(1.5rem, 4vw, 3.5rem);
+    padding-bottom: clamp(5rem, 15vw, 11rem);
+    border-radius: 1.5rem;
+    background: #0d3654;
+    color: #fff;
+  }
+
+  .login-portada h1 {
+    max-width: 12ch;
+    margin: 0;
+    font-size: clamp(2.4rem, 5.1vw, 5.25rem);
+    font-weight: 800;
+    line-height: 1.02;
+    letter-spacing: -0.05em;
+    text-wrap: balance;
+  }
+
+  .login-portada-formas {
+    position: absolute;
+    z-index: -1;
+    inset: auto 0 0;
+    height: clamp(4.25rem, 13vw, 10rem);
+  }
+
+  .login-portada-formas span {
+    position: absolute;
+    display: block;
+  }
+
+  .login-forma-cian {
+    inset: 18% 31% -65% -7%;
+    border-radius: 64% 41% 41% 22%;
+    background: #09a9c8;
+    transform: rotate(-10deg);
+  }
+
+  .login-forma-verde {
+    inset: 43% -8% -40% 59%;
+    border-radius: 76% 19% 33% 29%;
+    background: #0b8244;
+    transform: rotate(-17deg);
+  }
+
+  .login-forma-naranja {
+    inset: 4% 9% 23% 68%;
+    border-radius: 24% 77% 38% 62%;
+    background: #eb8a21;
+    transform: rotate(16deg);
+  }
+
+  @media (min-width: 992px) {
+    .login-page--portada {
+      grid-template-columns: minmax(0, 42rem) minmax(0, 420px);
+      justify-content: center;
+    }
+
+    .login-portada {
+      min-height: 31rem;
+      display: flex;
+      align-items: center;
+    }
+  }
+
   .login-card {
     background: #fff;
     border: 1px solid rgba(17, 24, 39, 0.08);
@@ -88,13 +163,27 @@
 </style>
 {% endblock %}
 {% block content %}
-<div class="login-page">
+<div class="login-page{% if not modo_emergencia %} login-page--portada{% endif %}">
+  {% if not modo_emergencia %}
+    <section class="login-portada" aria-labelledby="login-portada-titulo">
+      <h1 id="login-portada-titulo">Clases, asistencia y pagos.</h1>
+      <div class="login-portada-formas" aria-hidden="true">
+        <span class="login-forma-cian"></span>
+        <span class="login-forma-verde"></span>
+        <span class="login-forma-naranja"></span>
+      </div>
+    </section>
+  {% endif %}
   <div class="login-shell">
     <div class="text-center mb-4">
       <div class="login-mark mb-3">
         <img src="{% static 'img/isotipo-blanco.png' %}" alt="" width="136" height="136">
       </div>
-      <h1 class="h2 fw-bold mb-1">Elemental Apps</h1>
+      {% if modo_emergencia %}
+        <h1 class="h2 fw-bold mb-1">Elemental Apps</h1>
+      {% else %}
+        <h2 class="h2 fw-bold mb-1">Elemental Apps</h2>
+      {% endif %}
       <p class="text-muted mb-0">Plataforma Elemental</p>
     </div>
     <div class="card login-card">
