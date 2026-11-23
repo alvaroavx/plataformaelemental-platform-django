@@ -1,5 +1,5 @@
 from io import StringIO
-from datetime import timedelta
+from datetime import date, timedelta
 from time import time
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -939,13 +939,63 @@ class PersonasOrganizacionesTests(TestCase):
         self.assertContains(response, f'href="{detalle_sesion}"', html=False)
         self.assertContains(response, f'href="{agregar_asistentes}"', html=False)
 
-    def test_mi_perfil_administrador_es_personal_y_de_consulta(self):
+    def test_mi_perfil_administrador_muestra_solo_datos_propios(self):
         url = reverse("personas:mi_perfil")
         response = self.client.get(url)
         self.assertContains(response, self.persona_admin.nombre_completo)
         self.assertContains(response, "Roles y organizaciones")
+        self.assertContains(response, "Editar perfil")
         self.assertNotContains(response, 'value="agregar_rol"')
         self.assertNotContains(response, self.estudiante.email)
+
+    def test_editar_mi_perfil_limita_la_escritura_a_datos_propios(self):
+        self.profesor.user = get_user_model().objects.create_user(
+            "profesor_perfil", email="acceso@example.com",
+        )
+        self.profesor.save(update_fields=["user"])
+        self.client.force_login(self.profesor.user)
+        query = f"?periodo_mes=3&periodo_anio=2026&organizacion={self.org.pk}"
+        url = reverse("personas:mi_perfil_editar") + query
+        self.assertContains(self.client.get(url), self.profesor.email)
+
+        datos = {
+            "nombres": "Luis Alberto",
+            "apellidos": self.profesor.apellidos,
+            "email": self.estudiante.email,
+            "telefono": "",
+            "fecha_nacimiento": "1990-05-04",
+            "pk": self.estudiante.pk,
+            "rut": "12.345.678-5",
+            "user": self.user_admin.pk,
+            "activo": "",
+        }
+        respuesta = self.client.post(url, datos)
+        self.assertContains(respuesta, "Luis Alberto")
+        self.assertIn("email", respuesta.context["form"].errors)
+        self.profesor.refresh_from_db()
+        self.assertEqual(self.profesor.nombres, "Luis")
+
+        datos["email"] = "contacto@example.com"
+        respuesta = self.client.post(url, datos)
+        self.assertRedirects(respuesta, reverse("personas:mi_perfil") + query)
+        self.profesor.refresh_from_db()
+        self.estudiante.refresh_from_db()
+        self.assertEqual(self.profesor.nombres, "Luis Alberto")
+        self.assertEqual(self.profesor.email, "contacto@example.com")
+        self.assertEqual(self.profesor.fecha_nacimiento, date(1990, 5, 4))
+        self.assertEqual(self.profesor.user.get_username(), "profesor_perfil")
+        self.assertEqual(self.profesor.user.email, "acceso@example.com")
+        self.assertEqual(self.profesor.rut, "")
+        self.assertTrue(self.profesor.activo)
+        self.assertEqual(self.estudiante.nombres, "Ana")
+
+    def test_editar_mi_perfil_requiere_cuenta_y_ficha(self):
+        url = reverse("personas:mi_perfil_editar")
+        self.client.logout()
+        self.assertEqual(self.client.get(url).status_code, 302)
+        self.client.force_login(get_user_model().objects.create_user("sin_ficha"))
+        self.assertNotContains(self.client.get(reverse("personas:mi_perfil")), "Editar perfil")
+        self.assertEqual(self.client.post(url, {"nombres": "Otro"}).status_code, 404)
 
     def test_profesor_puede_registrar_pago_desde_su_perfil_en_su_organizacion(self):
         User = get_user_model()
@@ -966,6 +1016,7 @@ class PersonasOrganizacionesTests(TestCase):
             self.assertContains(self.client.get(reverse("personas:mi_perfil")), bloque)
         self.assertNotContains(self.client.get(reverse("personas:mi_perfil")), "Registrar pago de una persona")
         self.assertNotContains(response, "Pago masivo")
+        self.assertContains(response, "12.000")  # Pago histórico sin cuenta registradora.
 
         datos_pago = {
             "accion": "registrar_pago_profesor",
@@ -1021,8 +1072,27 @@ class PersonasOrganizacionesTests(TestCase):
         PersonaRol.objects.create(persona=otra_persona, rol=self.rol_profesor, organizacion=self.org, activo=True)
         self.client.force_login(otro_profesor)
         otro_url = f"{reverse('personas:mis_cobros', args=[otra_persona.pk])}?{query}"
+        self.assertEqual(self.client.get(f"{otro_url}&editar_pago={pago.pk}").status_code, 404)
         self.assertEqual(self.client.post(otro_url, datos_pago).status_code, 404)
-        self.assertNotContains(self.client.get(otro_url), "17.000")
+        self.assertEqual(self.client.post(otro_url, {
+            "accion": "revertir_pago_profesor", "pago_docente_id": pago.pk, "motivo": "Intento ajeno",
+        }).status_code, 404)
+        respuesta_otro = self.client.get(otro_url)
+        self.assertContains(respuesta_otro, "17.000")
+        self.assertNotContains(respuesta_otro, f"editar_pago={pago.pk}")
+        self.assertNotContains(respuesta_otro, f"revertir_pago={pago.pk}")
+        fuera_periodo = self.client.get(
+            f"{reverse('personas:mis_cobros', args=[otra_persona.pk])}"
+            f"?periodo_mes=4&periodo_anio=2026&organizacion={self.org.pk}"
+        )
+        self.assertContains(fuera_periodo, "No hay cobros en esta organización para el período seleccionado.")
+        self.assertNotContains(fuera_periodo, "17.000")
+
+        self.client.force_login(self.user_admin)
+        url_admin = f"{reverse('personas:mis_cobros', args=[self.persona_admin.pk])}?{query}"
+        enlace_admin = reverse("finanzas:pago_edit", args=[pago.pk])
+        self.assertContains(self.client.get(url_admin), enlace_admin)
+        self.assertEqual(self.client.get(f"{enlace_admin}?{query}").status_code, 302)
 
         self.client.force_login(usuario_profesor)
         self.assertContains(self.client.get(f"{url}&revertir_pago={pago.pk}"), "Confirmar reversa")

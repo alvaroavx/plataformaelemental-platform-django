@@ -1,6 +1,6 @@
 {% load formato %}
         <section id="pagos-profesor" class="card mb-3">
-          <h3 class="h5 card-header">Mis cobros</h3>
+          <h3 class="h5 card-header">Cobros de {{ organizacion_pago_profesor.nombre }}</h3>
           <div class="card-body">
             {% if form_reversa_docente %}
             <form method="post" action="{{ perfil_pago_docente_url }}" class="mb-3">
@@ -19,7 +19,9 @@
                 <span>{{ cobro.persona }} · {{ cobro.fecha_pago|date:"d/m/Y" }} · {{ cobro.monto_total|clp }}</span>
                 {% if cobro.revertido_en %}
                 <span class="badge text-bg-secondary">Revertido</span>
-                {% else %}
+                {% elif puede_administrar_cobros %}
+                <a class="btn btn-sm btn-outline-primary" href="{% url 'finanzas:pago_edit' cobro.pk %}?{{ request.GET.urlencode }}">Editar</a>
+                {% elif cobro.registrado_por_id == request.user.pk and not cobro.lote_id %}
                 <div class="d-flex gap-2">
                   <a class="btn btn-sm btn-outline-primary" href="?{{ query_pago_docente }}&amp;editar_pago={{ cobro.pk }}#pagos-profesor">Editar</a>
                   <a class="btn btn-sm btn-outline-danger" href="?{{ query_pago_docente }}&amp;revertir_pago={{ cobro.pk }}#pagos-profesor">Revertir</a>
@@ -27,10 +29,11 @@
                 {% endif %}
               </li>
               {% empty %}
-              <li class="list-group-item px-0 text-muted">Todavía no tienes cobros registrados en este período.</li>
+              <li class="list-group-item px-0 text-muted">No hay cobros en esta organización para el período seleccionado.</li>
               {% endfor %}
             </ul>
           </div>
+        {% if puede_registrar_pago_profesor %}
         <details class="mx-3 mb-3"{% if abrir_pago_profesor or pago_edicion_docente %} open{% endif %}>
           <summary class="card-header" style="cursor:pointer">{% if pago_edicion_docente %}Editar pago{% else %}Registrar pago de una persona{% endif %}</summary>
           <div class="card-body">
@@ -62,4 +65,5 @@
             {% endif %}
           </div>
         </details>
+        {% endif %}
         </section>

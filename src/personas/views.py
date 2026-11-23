@@ -5,14 +5,14 @@ from functools import wraps
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.core.paginator import Paginator
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import BigIntegerField, Count, DateField, ExpressionWrapper, F, IntegerField, OuterRef, Prefetch, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404, redirect, render
 from django.http import Http404
 from django.core.exceptions import ValidationError
 from django.contrib.auth.decorators import login_required
-from django.views.decorators.http import require_safe
+from django.views.decorators.http import require_http_methods, require_safe
 from django.core.exceptions import PermissionDenied
 from django.forms import HiddenInput
 from django.urls import reverse
@@ -35,11 +35,12 @@ from plataformaelemental.context import (
     resolver_periodo,
 )
 
-from .forms import OrganizacionCRMForm, PermisosProfesorForm, PersonaCRMForm, PersonaRolCRMForm, ResolverSolicitudAccesoForm
+from .forms import MiPerfilForm, OrganizacionCRMForm, PermisosProfesorForm, PersonaCRMForm, PersonaRolCRMForm, ResolverSolicitudAccesoForm
 from .models import ConfiguracionPermisoRol, Organizacion, Persona, PersonaRol, Rol, SolicitudAcceso
 from .permissions import (
     ACCION_ADMINISTRAR_PERSONAS,
     ACCION_AGREGAR_ASISTENTES_PROPIOS,
+    ACCION_OPERAR_PAGOS,
     ACCION_VER_CALENDARIO,
     permiso_requerido,
     usuario_tiene_permiso,
@@ -812,6 +813,49 @@ def mi_perfil(request):
         "persona_obj": persona,
         "cuenta": request.user,
         "roles_asignados": roles,
+        "url_editar": _url_con_filtros(request, "personas:mi_perfil_editar"),
+    })
+
+
+@login_required
+@require_http_methods(["GET", "HEAD", "POST"])
+def mi_perfil_editar(request):
+    url_perfil = _url_con_filtros(request, "personas:mi_perfil")
+    if request.method == "POST":
+        with transaction.atomic():
+            persona = Persona.objects.select_for_update().filter(user=request.user).first()
+            if persona is None:
+                raise Http404
+            nombre = persona.nombre_completo
+            form = MiPerfilForm(request.POST, instance=persona)
+            if form.is_valid():
+                if form.changed_data:
+                    try:
+                        with transaction.atomic():
+                            persona.save(update_fields=[*form.changed_data, "actualizado_en"])
+                    except IntegrityError:
+                        form.add_error("email", "No se pudo guardar este correo de contacto. Prueba con otro.")
+                    else:
+                        registrar_auditoria(
+                            usuario=request.user,
+                            accion=AuditLog.ACCION_EDITAR,
+                            dominio="personas",
+                            objeto=persona,
+                            resumen="Perfil propio actualizado",
+                            metadata={"campos": form.changed_data},
+                        )
+                if not form.errors:
+                    messages.success(request, "Tu perfil está actualizado.")
+                    return redirect(url_perfil)
+    else:
+        persona = get_object_or_404(Persona, user=request.user)
+        nombre = persona.nombre_completo
+        form = MiPerfilForm(instance=persona)
+
+    return render(request, "personas/mi_perfil_editar.html", {
+        "form": form,
+        "nombre": nombre,
+        "url_perfil": url_perfil,
     })
 
 
@@ -835,8 +879,12 @@ def persona_detail(request, pk, *, solo_cobros=False):
             activo=True,
         ).exists()
     )
-    if solo_cobros and not puede_operar_pago_desde_perfil:
-        raise PermissionDenied("Debes seleccionar una organización donde tengas el rol Profesor activo.")
+    puede_administrar_cobros = bool(
+        solo_cobros and organizacion and puede_administrar_perfil
+        and usuario_tiene_permiso(request.user, ACCION_OPERAR_PAGOS, organizacion=organizacion)
+    )
+    if solo_cobros and not (puede_operar_pago_desde_perfil or puede_administrar_cobros):
+        raise PermissionDenied("Debes seleccionar una organización donde puedas consultar cobros.")
     if not puede_administrar_perfil and not puede_operar_pago_desde_perfil:
         raise PermissionDenied("Solo puedes abrir tu propio perfil de profesor en una organización autorizada.")
     organizaciones_autorizadas = organizaciones_visibles_para_usuario(request.user)
@@ -884,6 +932,14 @@ def persona_detail(request, pk, *, solo_cobros=False):
         organizacion=organizacion, activo=True
     ).order_by("-es_por_defecto", "nombre") if puede_operar_pago_desde_perfil else PaymentPlan.objects.none()
     pagos_docente = Payment.objects.none()
+    if solo_cobros or puede_operar_pago_desde_perfil:
+        pagos_docente = (
+            Payment.objects.filter(organizacion=organizacion)
+            .select_related("persona")
+            .order_by("-fecha_pago", "-pk")
+        )
+        if not solo_cobros:
+            pagos_docente = pagos_docente.filter(registrado_por=request.user, lote__isnull=True)
     pago_edicion = None
     perfil_url = ""
     filtros_limpios = {}
@@ -894,10 +950,9 @@ def persona_detail(request, pk, *, solo_cobros=False):
     if accion in acciones_pago and not puede_operar_pago_desde_perfil:
         raise PermissionDenied("Solo puedes gestionar pagos desde tu perfil docente.")
     if puede_operar_pago_desde_perfil:
-        pagos_docente = Payment.objects.filter(
-            organizacion=organizacion, registrado_por=request.user, lote__isnull=True,
-        ).select_related("persona").order_by("-fecha_pago", "-pk")
-        pagos_activos = pagos_docente.filter(revertido_en__isnull=True)
+        pagos_activos = pagos_docente.filter(
+            registrado_por=request.user, lote__isnull=True, revertido_en__isnull=True,
+        )
         filtros_limpios = request.GET.copy()
         filtros_limpios.pop("editar_pago", None)
         filtros_limpios.pop("revertir_pago", None)
@@ -1159,6 +1214,7 @@ def persona_detail(request, pk, *, solo_cobros=False):
             "monto_neto_profesor": monto_neto_profesor,
             "puede_administrar_perfil": puede_administrar_perfil,
             "puede_registrar_pago_profesor": puede_operar_pago_desde_perfil,
+            "puede_administrar_cobros": puede_administrar_cobros,
             "organizacion_pago_profesor": organizacion,
             "personas_pago_profesor": estudiantes_pago_profesor,
             "form_pago_profesor": form_pago_profesor,

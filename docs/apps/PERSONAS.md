@@ -74,13 +74,28 @@ Debe concentrar:
 - El detalle de persona muestra pagos y consumos relacionados.
 - **Mi perfil** está al pie del menú lateral, junto a **Salir**. Profesores y
   administradores consultan allí sus datos personales, acceso al sistema y roles.
+  El nombre encabeza la vista y los datos personales ocupan el área principal.
+  El acceso y los roles aparecen al costado en escritorio y debajo en móvil.
+  **Editar perfil** permite a cualquier cuenta autenticada con ficha vinculada
+  cambiar su propio nombre, apellidos, correo de contacto, teléfono y fecha de
+  nacimiento. El RUT, el correo de acceso, la vinculación de cuenta, el estado y
+  los roles son de consulta. El guardado preserva los filtros globales y audita
+  los nombres de los campos modificados.
   La asignación de roles se realiza desde la ficha administrativa de Personas.
+  Verificación local del rediseño: `manage.py check`, 103 pruebas de Personas
+  en PostgreSQL y render de ambas plantillas con datos sintéticos en Chrome
+  a 390 y 1440 px. Se comprobó el orden de las secciones, la ausencia de
+  desborde horizontal, el tamaño de las acciones principales y la fecha
+  precargada en el formulario.
 - El perfil completo sigue protegido para administración. Como excepción,
   una persona autenticada con rol Profesor activo puede abrir solo su propio
   perfil con una organización seleccionada donde tenga ese rol y registrar allí
   pagos individuales para estudiantes activos de esa organización (ADR-0025).
-  **Mis cobros** abre una página operativa propia y permite consultar, editar y revertir los
-  pagos individuales registrados por la propia cuenta.
+  **Mis cobros** lista los pagos de la organización seleccionada por fecha de pago
+  y período global, incluidos los de otras cuentas y de lotes. El docente puede
+  editar y revertir los pagos individuales vigentes que registró con su cuenta.
+  Administración puede consultar el mismo listado y editar los pagos vigentes
+  desde Finanzas.
   La vista de profesor oculta controles de administración de personas y el
   registro usa el servicio financiero existente; no habilita el módulo general
   de Finanzas.

@@ -36,21 +36,17 @@ class OrganizacionCRMForm(forms.ModelForm):
                 field.widget.attrs["class"] = f"{css_class} form-control".strip()
 
 
-class PersonaCRMForm(forms.ModelForm):
+class MiPerfilForm(forms.ModelForm):
     class Meta:
         model = Persona
-        fields = [
-            "nombres",
-            "apellidos",
-            "email",
-            "telefono",
-            "rut",
-            "fecha_nacimiento",
-            "activo",
-            "user",
-        ]
+        fields = ["nombres", "apellidos", "email", "telefono", "fecha_nacimiento"]
+        labels = {"email": "Correo de contacto", "telefono": "Teléfono"}
         widgets = {
-            "fecha_nacimiento": forms.DateInput(attrs={"type": "date"}),
+            "fecha_nacimiento": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+            "nombres": forms.TextInput(attrs={"autocomplete": "given-name"}),
+            "apellidos": forms.TextInput(attrs={"autocomplete": "family-name"}),
+            "email": forms.EmailInput(attrs={"autocomplete": "email"}),
+            "telefono": forms.TextInput(attrs={"type": "tel", "autocomplete": "tel"}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -61,6 +57,18 @@ class PersonaCRMForm(forms.ModelForm):
             else:
                 css_class = field.widget.attrs.get("class", "")
                 field.widget.attrs["class"] = f"{css_class} form-control".strip()
+
+    def clean_telefono(self):
+        return normalizar_telefono(self.cleaned_data.get("telefono", ""))
+
+
+class PersonaCRMForm(MiPerfilForm):
+    class Meta(MiPerfilForm.Meta):
+        fields = ["nombres", "apellidos", "email", "telefono", "rut", "fecha_nacimiento", "activo", "user"]
+        labels = {}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
         self.fields["rut"].widget.attrs["placeholder"] = "12.345.678-5"
 
     def clean_rut(self):
@@ -68,9 +76,6 @@ class PersonaCRMForm(forms.ModelForm):
         if rut and Persona.objects.filter(rut__iexact=rut).exclude(pk=self.instance.pk).exists():
             raise forms.ValidationError("Ya existe una persona con este RUT.")
         return rut
-
-    def clean_telefono(self):
-        return normalizar_telefono(self.cleaned_data.get("telefono", ""))
 
     def clean(self):
         cleaned = super().clean()
