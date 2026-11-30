@@ -218,25 +218,27 @@
           <i class="bi bi-pencil"></i><span class="d-none d-md-inline ms-1">Editar sesión</span>
         </a>
       {% endif %}
-      {% if puede_administrar_sesion %}
+      {% if puede_ver_calendario %}
         <a class="btn btn-outline-primary btn-sm jornada-touch" href="{% url 'asistencias:sesiones_list' %}?periodo_mes={{ periodo_mes }}&periodo_anio={{ periodo_anio }}{% if organizacion_id %}&organizacion={{ organizacion_id }}{% endif %}" title="Ir a sesiones" aria-label="Ir a sesiones">
-          <i class="bi bi-calendar3"></i><span class="d-none d-md-inline ms-1">Ir a sesiones</span>
+          <i class="bi bi-calendar3"></i><span class="d-none d-md-inline ms-1">Calendario</span>
         </a>
       {% endif %}
     </div>
-    {% if puede_administrar_sesion %}
     <div class="sesion-admin-actions d-flex gap-2">
-      <button class="btn btn-success btn-sm" type="button" title="Nueva persona" aria-label="Nueva persona" data-bs-toggle="modal" data-bs-target="#nuevaPersonaSesionModal">
-        <i class="bi bi-person-plus"></i><span class="d-none d-md-inline ms-1">Nueva persona</span>
+      {% if puede_crear_persona %}
+      <button class="btn btn-success btn-sm" type="button" title="{% if puede_administrar_personas %}Nueva persona{% else %}Agregar persona{% endif %}" aria-label="{% if puede_administrar_personas %}Nueva persona{% else %}Agregar persona{% endif %}" data-bs-toggle="modal" data-bs-target="#nuevaPersonaSesionModal">
+        <i class="bi bi-person-plus"></i><span class="d-none d-md-inline ms-1">{% if puede_administrar_personas %}Nueva persona{% else %}Agregar persona{% endif %}</span>
       </button>
+      {% endif %}
+      {% if puede_administrar_sesion %}
       <form method="post" onsubmit="return window.confirm('Se eliminara la sesion y todas sus asistencias relacionadas. ¿Continuar?');">
         {% csrf_token %}
         <button class="btn btn-danger btn-sm" name="eliminar_sesion" type="submit" title="Eliminar sesión" aria-label="Eliminar sesión">
           <i class="bi bi-trash"></i><span class="d-none d-md-inline ms-1">Eliminar sesión</span>
         </button>
       </form>
+      {% endif %}
     </div>
-    {% endif %}
   </div>
 
   <div class="card mb-3">
@@ -452,7 +454,7 @@
   </div>
 </div>
 {% endif %}
-{% if puede_administrar_sesion %}
+{% if puede_crear_persona %}
 <div class="modal fade" id="nuevaPersonaSesionModal" tabindex="-1" aria-labelledby="nuevaPersonaSesionModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content">
@@ -461,7 +463,7 @@
         <div class="modal-header">
           <div>
             <h2 class="modal-title h5" id="nuevaPersonaSesionModalLabel">Nueva persona</h2>
-            <div class="text-muted small">Se asignará como estudiante en {{ sesion.disciplina.organizacion }}.</div>
+            <div class="text-muted small">Se asignará como estudiante en {{ sesion.disciplina.organizacion }}{% if not puede_administrar_personas %} y se agregará a esta sesión{% endif %}.</div>
           </div>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
         </div>
@@ -494,16 +496,18 @@
               <div class="text-danger small">{{ error }}</div>
             {% endfor %}
           </div>
+          {% if puede_administrar_personas %}
           <div class="form-check form-switch mt-3">
             <input class="form-check-input" type="checkbox" role="switch" id="agregar_a_sesion" name="agregar_a_sesion" value="1" checked>
             <label class="form-check-label" for="agregar_a_sesion">Agregar a esta sesión</label>
             <div class="form-text">Si está activo, se creará la asistencia de inmediato sin duplicarla.</div>
           </div>
+          {% endif %}
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
           <button class="btn btn-success" name="crear_persona_estudiante" type="submit">
-            <i class="bi bi-save"></i><span class="d-none d-md-inline ms-1">Guardar persona</span>
+            <i class="bi bi-save" aria-hidden="true"></i><span class="ms-1">Guardar persona</span>
           </button>
         </div>
       </form>

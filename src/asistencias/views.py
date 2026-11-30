@@ -251,6 +251,10 @@ def _usuario_puede_registrar_asistencia(user, sesion):
 def _usuario_puede_agregar_asistentes(user, sesion):
     if _usuario_puede_administrar_sesion(user, sesion):
         return True
+    return _profesor_puede_agregar_asistentes(user, sesion)
+
+
+def _profesor_puede_agregar_asistentes(user, sesion):
     persona = getattr(user, "persona", None)
     return bool(
         persona
@@ -1155,6 +1159,19 @@ def sesion_detail(request, pk):
     puede_registrar = _usuario_puede_registrar_asistencia(request.user, sesion)
     puede_agregar = _usuario_puede_agregar_asistentes(request.user, sesion)
     puede_liberar = _usuario_puede_liberar_clase(request.user, sesion)
+    puede_administrar_personas = usuario_tiene_permiso(
+        request.user,
+        ACCION_ADMINISTRAR_PERSONAS,
+        organizacion=sesion.disciplina.organizacion,
+        permitir_staff_global=False,
+    )
+    puede_crear_persona = puede_administrar_personas or _profesor_puede_agregar_asistentes(request.user, sesion)
+    puede_ver_calendario = usuario_tiene_permiso(
+        request.user,
+        ACCION_VER_CALENDARIO,
+        organizacion=sesion.disciplina.organizacion,
+        permitir_staff_global=False,
+    )
     estudiantes_qs = _estudiantes_sesion_para_usuario(request.user, sesion)
     estudiantes = _estudiantes_con_estado_operativo(estudiantes_qs, sesion.disciplina.organizacion)
     persona_form = PersonaRapidaForm()
@@ -1177,79 +1194,80 @@ def sesion_detail(request, pk):
             messages.success(request, f"Sesión eliminada: {sesion_resumen}.")
             return redirect(_url_con_filtros(request, "asistencias:sesiones_list"))
         elif "crear_persona_estudiante" in request.POST:
-            if not usuario_tiene_permiso(
-                request.user,
-                ACCION_ADMINISTRAR_PERSONAS,
-                organizacion=sesion.disciplina.organizacion,
-                permitir_staff_global=False,
-            ):
+            if not puede_crear_persona:
                 raise PermissionDenied("No tienes permisos para crear personas desde esta sesión.")
             persona_form = PersonaRapidaForm(request.POST)
             open_nueva_persona = True
             if persona_form.is_valid():
-                persona = _crear_persona_estudiante_en_organizacion(
-                    persona_form,
-                    sesion.disciplina.organizacion,
-                )
-                if persona:
-                    asegurar_matricula_operativa(
-                        user=request.user,
-                        disciplina=sesion.disciplina,
-                        alumno=persona,
+                with transaction.atomic():
+                    sesion = SesionClase.objects.select_for_update().select_related(
+                        "disciplina__organizacion",
+                    ).get(pk=sesion.pk)
+                    persona = _crear_persona_estudiante_en_organizacion(
+                        persona_form,
+                        sesion.disciplina.organizacion,
                     )
-                    registrar_auditoria(
-                        usuario=request.user,
-                        accion=AuditLog.ACCION_CREAR,
-                        dominio="personas",
-                        objeto=persona,
-                        organizacion=sesion.disciplina.organizacion,
-                        resumen="Persona creada desde sesión",
-                        metadata={"persona_id": persona.pk, "sesion_id": sesion.pk, "origen": "sesion_detail"},
-                    )
-                    agregar_a_sesion = request.POST.get("agregar_a_sesion") == "1"
-                    if agregar_a_sesion:
-                        asistencia, created = Asistencia.objects.get_or_create(
+                    if persona:
+                        asegurar_matricula_operativa_desde_sesion(
+                            user=request.user,
                             sesion=sesion,
-                            persona=persona,
-                            defaults={"estado": Asistencia.Estado.PRESENTE},
+                            alumno=persona,
                         )
-                        estado_anterior = sesion.estado
-                        if sesion.estado == SesionClase.Estado.PROGRAMADA:
-                            sesion.estado = SesionClase.Estado.COMPLETADA
-                            sesion.save(update_fields=["estado"])
-                        if created:
-                            registrar_auditoria(
-                                usuario=request.user,
-                                accion=AuditLog.ACCION_CREAR,
-                                dominio="asistencias",
-                                objeto=asistencia,
-                                organizacion=sesion.disciplina.organizacion,
-                                resumen="Asistencia creada desde alta rápida",
-                                metadata={
-                                    **_metadata_asistencia(asistencia),
-                                    "origen": "alta_rapida_sesion",
-                                },
+                        registrar_auditoria(
+                            usuario=request.user,
+                            accion=AuditLog.ACCION_CREAR,
+                            dominio="personas",
+                            objeto=persona,
+                            organizacion=sesion.disciplina.organizacion,
+                            resumen="Persona creada desde sesión",
+                            metadata={"persona_id": persona.pk, "sesion_id": sesion.pk, "origen": "sesion_detail"},
+                        )
+                        agregar_a_sesion = not puede_administrar_personas or request.POST.get("agregar_a_sesion") == "1"
+                        if agregar_a_sesion:
+                            asistencia, created = Asistencia.objects.get_or_create(
+                                sesion=sesion,
+                                persona=persona,
+                                defaults={"estado": Asistencia.Estado.PRESENTE},
                             )
-                        if estado_anterior != sesion.estado:
-                            registrar_cambio(
-                                usuario=request.user,
-                                dominio="asistencias",
-                                objeto=sesion,
-                                organizacion=sesion.disciplina.organizacion,
-                                resumen="Estado de sesión actualizado por alta rápida",
-                                antes={"estado": estado_anterior},
-                                despues={"estado": sesion.estado},
-                                campos=["estado"],
-                                accion=AuditLog.ACCION_CAMBIAR_ESTADO,
-                                metadata=_metadata_sesion(sesion),
-                            )
-                        if created:
-                            messages.success(request, "Persona creada y agregada a la asistencia.")
+                            estado_anterior = sesion.estado
+                            if sesion.estado == SesionClase.Estado.PROGRAMADA:
+                                sesion.estado = (
+                                    SesionClase.Estado.COMPLETADA if puede_administrar else SesionClase.Estado.ABIERTA
+                                )
+                                sesion.save(update_fields=["estado"])
+                            if created:
+                                registrar_auditoria(
+                                    usuario=request.user,
+                                    accion=AuditLog.ACCION_CREAR,
+                                    dominio="asistencias",
+                                    objeto=asistencia,
+                                    organizacion=sesion.disciplina.organizacion,
+                                    resumen="Asistencia creada desde alta rápida",
+                                    metadata={
+                                        **_metadata_asistencia(asistencia),
+                                        "origen": "alta_rapida_sesion",
+                                    },
+                                )
+                            if estado_anterior != sesion.estado:
+                                registrar_cambio(
+                                    usuario=request.user,
+                                    dominio="asistencias",
+                                    objeto=sesion,
+                                    organizacion=sesion.disciplina.organizacion,
+                                    resumen="Estado de sesión actualizado por alta rápida",
+                                    antes={"estado": estado_anterior},
+                                    despues={"estado": sesion.estado},
+                                    campos=["estado"],
+                                    accion=AuditLog.ACCION_CAMBIAR_ESTADO,
+                                    metadata=_metadata_sesion(sesion),
+                                )
+                            if created:
+                                messages.success(request, "Persona creada y agregada a la asistencia.")
+                            else:
+                                messages.success(request, "Persona creada; la asistencia ya existía para esta sesión.")
                         else:
-                            messages.success(request, "Persona creada; la asistencia ya existía para esta sesión.")
-                    else:
-                        messages.success(request, "Persona creada y asignada como estudiante de la sesión.")
-                    return redirect(_url_con_filtros(request, "asistencias:sesion_detail", pk=sesion.pk))
+                            messages.success(request, "Persona creada y asignada como estudiante de la sesión.")
+                        return redirect(_url_con_filtros(request, "asistencias:sesion_detail", pk=sesion.pk))
         elif "eliminar_asistente" in request.POST:
             if not puede_agregar:
                 raise PermissionDenied("No tienes permisos para quitar asistentes de esta sesión.")
@@ -1443,6 +1461,9 @@ def sesion_detail(request, pk):
             "hay_alumnos_elegibles": hay_alumnos_elegibles,
             "persona_form": persona_form,
             "open_nueva_persona": open_nueva_persona,
+            "puede_crear_persona": puede_crear_persona,
+            "puede_administrar_personas": puede_administrar_personas,
+            "puede_ver_calendario": puede_ver_calendario,
             "puede_administrar_sesion": puede_administrar,
             "puede_registrar_asistencia": puede_registrar,
             "puede_agregar_asistentes": puede_agregar,

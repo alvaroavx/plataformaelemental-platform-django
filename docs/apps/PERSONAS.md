@@ -61,7 +61,7 @@ Debe concentrar:
 - `Persona.email` mantiene una restriccion unica existente en base de datos; no se endurece ni se relaja en v1.0 sin auditoria previa.
 - `Persona.rut` se valida como unico global en formularios y validacion de modelo cuando existe, pero no se agrego constraint de base de datos hasta auditar y corregir datos productivos existentes.
 - Las altas rapidas desde `asistencias` y `finanzas` deben capturar telefono como identidad minima y guardarlo normalizado.
-- El alta rapida desde detalle de sesion puede agregar la persona recien creada a la asistencia de esa sesion mediante switch explicito; la organizacion usada siempre es la organizacion dueña de la sesion.
+- El alta rápida desde el detalle de sesión asigna el rol Estudiante en la organización dueña de la sesión. Para el profesor habilitado, la asistencia se agrega al guardar. Quien tiene permiso para administrar personas puede elegir si agrega la asistencia.
 - El comando `python manage.py auditar_datos_v1` revisa datos existentes sin modificar la base: personas sin identidad, duplicados de RUT/email/telefono, telefonos inconsistentes y posibles duplicados por nombre.
 - En `personas/listado`, el filtro por `rol` debe considerar asignaciones activas e inactivas; el filtro `estado` controla el estado de la `Persona`, no la vigencia del rol. La tabla debe mostrar si cada rol esta activo o inactivo.
 - En `personas/listado`, la tabla usa paginacion Django en servidor de 25 filas por pagina. DataTables no debe cargar todas las personas en HTML inicial.
