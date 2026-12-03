@@ -184,6 +184,7 @@
   (function () {
     const table = document.getElementById("tabla-sesiones-disciplina");
     if (!table || !window.jQuery) return;
+    if (table.querySelector("tbody td[colspan]")) return;
     jQuery(table).DataTable({
       paging: true,
       pageLength: 20,
