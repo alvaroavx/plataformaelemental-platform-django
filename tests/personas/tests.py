@@ -1201,6 +1201,28 @@ class PersonasOrganizacionesTests(TestCase):
         self.assertEqual(self.persona_rol_profesor.valor_clase, 5000)
         self.assertEqual(self.persona_rol_profesor.retencion_sii, 15.25)
 
+    def test_persona_detail_guarda_honorarios_sin_filtro_de_organizacion(self):
+        url = reverse("personas:persona_detail", kwargs={"pk": self.profesor.pk})
+        url = f"{url}?periodo_mes=12&periodo_anio=2026"
+        datos = {
+            "accion": "guardar_configuracion_profesor",
+            "persona_rol_id": self.persona_rol_profesor.pk,
+            "valor_clase": "5000",
+            "retencion_sii": "15,25",
+        }
+
+        respuesta = self.client.post(url, datos)
+        self.assertRedirects(respuesta, url, fetch_redirect_response=False)
+        self.persona_rol_profesor.refresh_from_db()
+        self.assertEqual(self.persona_rol_profesor.valor_clase, 5000)
+        self.assertEqual(self.persona_rol_profesor.retencion_sii, 15.25)
+
+        respuesta = self.client.post(url, {**datos, "valor_clase": "6000", "retencion_sii": "15,255"})
+        self.assertRedirects(respuesta, url, fetch_redirect_response=False)
+        self.persona_rol_profesor.refresh_from_db()
+        self.assertEqual(self.persona_rol_profesor.valor_clase, 5000)
+        self.assertEqual(self.persona_rol_profesor.retencion_sii, 15.25)
+
     def test_personas_list_filtra_profesor_inactivo_por_persona(self):
         self.profesor.activo = False
         self.profesor.save(update_fields=["activo"])

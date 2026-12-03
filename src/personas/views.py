@@ -1,4 +1,4 @@
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 
 from functools import wraps
 
@@ -396,15 +396,25 @@ def _procesar_accion_rol_persona(request, persona, organizacion, organizaciones_
         return None
 
     if accion == "guardar_configuracion_profesor":
-        persona_rol = get_object_or_404(PersonaRol, pk=request.POST.get("persona_rol_id"), persona=persona, organizacion=organizacion)
+        roles_visibles = PersonaRol.objects.filter(organizacion__in=organizaciones_autorizadas)
+        if organizacion:
+            roles_visibles = roles_visibles.filter(organizacion=organizacion)
+        persona_rol = get_object_or_404(
+            roles_visibles, pk=request.POST.get("persona_rol_id"), persona=persona,
+        )
         if persona_rol.rol.codigo != "PROFESOR":
             messages.warning(request, "Solo los roles de profesor permiten configurar valor por clase.")
             return _redirect()
-        valor_clase_raw = (request.POST.get("valor_clase") or "").strip()
-        retencion_sii_raw = (request.POST.get("retencion_sii") or "").strip()
+        configuracion = PersonaRolCRMForm({
+            "valor_clase": request.POST.get("valor_clase", "").strip(),
+            "retencion_sii": request.POST.get("retencion_sii", "").strip().replace(",", "."),
+        })
+        if not configuracion.is_valid():
+            messages.error(request, "Revisa el valor por clase y la retención SII. La retención admite hasta dos decimales.")
+            return _redirect()
         antes = _snapshot_persona_rol(persona_rol)
-        persona_rol.valor_clase = int(Decimal(valor_clase_raw).quantize(Decimal("1"), rounding=ROUND_HALF_UP)) if valor_clase_raw else None
-        persona_rol.retencion_sii = Decimal(retencion_sii_raw) if retencion_sii_raw else None
+        persona_rol.valor_clase = configuracion.cleaned_data["valor_clase"]
+        persona_rol.retencion_sii = configuracion.cleaned_data["retencion_sii"]
         persona_rol.save(update_fields=["valor_clase", "retencion_sii"])
         _auditar_persona_rol(request, persona_rol, created=False, antes=antes)
         messages.success(request, "Configuración de honorarios actualizada.")
