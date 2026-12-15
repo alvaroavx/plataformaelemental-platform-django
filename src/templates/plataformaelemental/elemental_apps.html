@@ -58,6 +58,9 @@
     <div class="text-muted small text-uppercase fw-semibold">Inicio</div>
     <h1 class="h2 mb-1">Panel</h1>
     <p class="text-muted mb-0">Lo que ocurrió y lo que requiere atención en {{ periodo_descripcion }}.</p>
+    {% if ver_reconocimientos %}
+      <a class="btn btn-outline-primary mt-2" href="{% url 'reconocimientos' %}?periodo_mes=todos&amp;periodo_anio={{ periodo_anio }}&amp;organizacion={{ organizacion_id }}">Resumen y reconocimientos</a>
+    {% endif %}
   </header>
 
   {% if dashboard_academico or dashboard_financiero or dashboard_personas or consulta_persona or dashboard_alertas or jornada_hoy %}

@@ -162,3 +162,9 @@ Fotografia verificable y riesgos activos:
 - Sigue siendo importante reducir logica de negocio en views cuando aparezcan cambios funcionales.
 - La documentacion viva del repo vive en `docs/`, con indice central y documentos por app.
 - Si una decision cambia comportamiento, modelo, operacion o responsabilidad, debe actualizarse la documentacion en el mismo cambio.
+
+### Resumen y reconocimientos
+
+Desde el Panel, el acceso abre el año seleccionado completo. La barra superior permite elegir mes, año y organización. El rango personalizado incluye ambas fechas. La vista `/resumen/reconocimientos/` admite superusuarios y administradores activos, con resultados limitados a sus organizaciones administradas incluso al elegir «Todas». El atributo staff por sí solo carece de acceso.
+
+Los diplomas cuentan presentes por fecha de sesión, disciplinas distintas con asistencia y pagos positivos asociados a planes por fecha de pago. Excluyen sesiones canceladas y pagos revertidos. Cada empate conserva a todos los ganadores. Caja usa las fechas de transacción y la deuda muestra el estado actual de las asistencias del período. Las reglas y sus pruebas están en `src/plataformaelemental/reconocimientos.py` y `tests/plataformaelemental/test_reconocimientos.py`.

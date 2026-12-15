@@ -1,0 +1,70 @@
+{% extends "asistencias/base_app.html" %}
+{% load formato %}
+{% block title %}Resumen y reconocimientos · Elemental Apps{% endblock %}
+{% block content %}
+<div class="container-fluid">
+<header class="mb-3">
+  <h1 class="h2">Resumen y reconocimientos</h1>
+  <p>{{ periodo_descripcion_corta }} · {{ organizacion_activa.nombre|default:"Todas las organizaciones administradas" }}</p>
+</header>
+<details class="mb-4" {% if rango.is_bound %}open{% endif %}>
+  <summary>Elegir un rango de fechas</summary>
+  <form method="get" class="d-flex flex-wrap align-items-end gap-2 mt-2">
+    <input type="hidden" name="organizacion" value="{{ organizacion_id }}">
+    <input type="hidden" name="periodo_mes" value="{{ periodo_mes }}">
+    <input type="hidden" name="periodo_anio" value="{{ periodo_anio }}">
+    {% for field in rango %}<div>{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}
+    <button class="btn btn-primary">Aplicar rango</button>
+    {% if rango.is_bound %}<a class="btn btn-link" href="?organizacion={{ organizacion_id }}&amp;periodo_mes={{ periodo_mes }}&amp;periodo_anio={{ periodo_anio }}">Quitar rango</a>{% endif %}
+    {{ rango.non_field_errors }}
+  </form>
+</details>
+{% if not rango.errors %}
+<section aria-labelledby="diplomas">
+  <h2 class="h4" id="diplomas">Diplomas del período</h2>
+  <div class="row g-3">
+  {% for titulo, unidad, ganadores in premios %}
+    <div class="col-12 col-md-4"><article class="card h-100 p-3">
+      <h3 class="h6">{{ titulo }}</h3>
+      {% if ganadores %}<p class="text-muted mb-1">{{ ganadores.0.total }} {{ unidad }}</p>{% endif %}
+      {% for fila in ganadores %}<strong>{{ fila.persona__nombres }} {{ fila.persona__apellidos }}</strong>{% empty %}<span>Sin registros</span>{% endfor %}
+    </article></div>
+  {% endfor %}
+  </div>
+</section>
+<section class="mt-4" aria-labelledby="por-taller">
+  <h2 class="h4" id="por-taller">Mayor asistencia por taller</h2>
+  <div class="list-group">
+  {% for org, taller, ganadores in talleres %}
+    <div class="list-group-item d-flex flex-wrap justify-content-between gap-2">
+      <div><strong>{{ taller }}</strong><small class="d-block text-muted">{{ org }}</small></div>
+      <div>{% for fila in ganadores %}{{ fila.persona__nombres }} {{ fila.persona__apellidos }}{% if not forloop.last %}, {% endif %}{% endfor %} · {{ ganadores.0.total }} clases</div>
+    </div>
+  {% empty %}<p>Sin asistencias presentes en el período.</p>{% endfor %}
+  </div>
+</section>
+<section class="mt-4" aria-labelledby="actividad">
+  <h2 class="h4" id="actividad">Actividad y finanzas</h2>
+  <div class="row g-3">
+    <div class="col-md-4"><div class="card h-100 p-3"><h3 class="h6">Participación</h3>
+      <span>{{ actividad.alumnos }} alumnos con asistencia</span><span>{{ actividad.asistencias }} asistencias en {{ actividad.talleres }} talleres</span><span>{{ sesiones.cerradas }} sesiones cerradas · {{ sesiones.profesores }} profesores asignados</span><span>{{ marcas.ausentes }} ausencias · {{ marcas.justificadas }} justificadas</span></div></div>
+    <div class="col-md-4"><div class="card h-100 p-3"><h3 class="h6">Pagos</h3>
+      <span>{{ pagos.cantidad }} pagos por {{ pagos.monto|clp }}</span><span>{{ planes }} planes pagados</span><span>{{ deuda }} asistencias del período aún en deuda</span></div></div>
+    <div class="col-md-4"><div class="card h-100 p-3"><h3 class="h6">Caja</h3>
+      <span>Ingresos {{ caja.ingresos|clp }}</span><span>Egresos {{ caja.egresos|clp }}</span></div></div>
+  </div>
+</section>
+<p class="small text-muted mt-3">Cada presente en una sesión vigente cuenta como una asistencia. Cada pago de monto positivo asociado a un plan cuenta como un plan pagado. Se excluyen pagos revertidos. Todos los empates comparten el reconocimiento.</p>
+{% endif %}
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+  document.getElementById("periodo-global-form")?.addEventListener("change", function (event) {
+    const campo = event.target.name;
+    if (campo === "periodo_mes" || campo === "periodo_anio") {
+      this.querySelectorAll('[name="desde"], [name="hasta"]').forEach(input => input.remove());
+    }
+  }, true);
+</script>
+{% endblock %}
