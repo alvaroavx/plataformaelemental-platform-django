@@ -1,0 +1,9 @@
+{% load formato %}
+<ol class="mx-3 mb-3 ps-4" aria-label="Primeros cinco lugares">
+  {% for lugar in lugares %}
+    <li class="mb-1">
+      {% for fila in lugar.filas %}{% if fila.categoria__nombre %}{{ fila.categoria__nombre }}{% else %}{{ fila.persona__nombres }} {{ fila.persona__apellidos }}{% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}
+      · <strong>{% if dinero %}{{ lugar.total|clp }}{% else %}{{ lugar.total }} {{ unidad }}{% endif %}</strong>
+    </li>
+  {% empty %}<li class="list-unstyled text-muted">Sin registros en el período.</li>{% endfor %}
+</ol>

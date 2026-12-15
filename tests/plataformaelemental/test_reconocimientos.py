@@ -50,11 +50,18 @@ class ReconocimientosTests(TestCase):
         respuesta = self.client.get(self.url, {"desde": fecha, "hasta": fecha})
         self.assertEqual(respuesta.status_code, 200)
         for _, _, ganadores in respuesta.context["premios"]:
-            self.assertEqual([g["persona_id"] for g in ganadores], [ana.pk])
+            self.assertEqual([g["persona_id"] for g in ganadores[0]["filas"]], [ana.pk])
         talleres = {taller: ganadores for _, taller, ganadores in respuesta.context["talleres"]}
         self.assertEqual(set(talleres), {"Danza", "Acrobacia"})
-        self.assertEqual(len(talleres["Danza"]), 2)
+        self.assertEqual(len(talleres["Danza"][0]["filas"]), 2)
         self.assertEqual(respuesta.context["actividad"]["asistencias"], 3)
         invalida = self.client.get(self.url, {"desde": "2026-03-02", "hasta": fecha})
         self.assertContains(invalida, "La fecha final")
         self.assertNotContains(invalida, "Alumna A")
+
+    def test_cinco_puestos_con_empate_en_el_quinto(self):
+        from plataformaelemental.reconocimientos import cinco_lugares
+
+        lugares = cinco_lugares([{"total": n} for n in [10, 9, 8, 7, 5, 5, 3]])
+        self.assertEqual([l["total"] for l in lugares], [10, 9, 8, 7, 5])
+        self.assertEqual(len(lugares[-1]["filas"]), 2)

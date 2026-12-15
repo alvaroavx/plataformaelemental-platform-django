@@ -1,4 +1,4 @@
-from itertools import groupby
+from itertools import groupby, islice
 
 from django.db.models import Count, Q, Sum
 
@@ -20,12 +20,13 @@ def organizaciones_administradas(user):
     ])
 
 
-def primeros(filas):
-    filas = list(filas)
-    if not filas:
-        return []
-    maximo = filas[0]["total"]
-    return [fila for fila in filas if fila["total"] == maximo]
+def cinco_lugares(filas):
+    """Conserva todos los empates en los cinco primeros puntajes distintos."""
+    puntajes = groupby(filas, key=lambda fila: fila["total"])
+    return [
+        {"puesto": puesto, "total": total, "filas": list(grupo)}
+        for puesto, (total, grupo) in enumerate(islice(puntajes, 5), start=1)
+    ]
 
 
 def ranking(registros, medida, *grupos):
@@ -47,13 +48,21 @@ def resumen_reconocimientos(organizaciones, periodo):
     caja = filtrar(Transaction.objects.filter(organizacion__in=organizaciones), "fecha")
     grupos = ("sesion__disciplina__organizacion__nombre", "sesion__disciplina__nombre", "sesion__disciplina_id")
     por_taller = ranking(presentes, Count("pk"), *grupos)
+    asistencia = cinco_lugares(ranking(presentes, Count("pk")))
+    categorias = caja.values("tipo", "categoria__nombre").annotate(total=Sum("monto")).order_by(
+        "tipo", "-total", "categoria__nombre"
+    )
+    caja_por_tipo = {tipo: cinco_lugares(filas) for tipo, filas in groupby(categorias, lambda f: f["tipo"])}
     return {
+        "participacion_ranking": asistencia,
+        "pagos_ranking": cinco_lugares(ranking(pagos, Sum("monto_total"))),
+        "caja_por_tipo": caja_por_tipo,
         "premios": [
-            ("Más clases asistidas", "clases", primeros(ranking(presentes, Count("pk")))),
-            ("Más talleres diferentes", "talleres", primeros(ranking(presentes, Count("sesion__disciplina", distinct=True)))),
-            ("Más planes pagados", "planes", primeros(ranking(planes, Count("pk")))),
+            ("Más clases asistidas", "clases", asistencia),
+            ("Más talleres diferentes", "talleres", cinco_lugares(ranking(presentes, Count("sesion__disciplina", distinct=True)))),
+            ("Más planes pagados", "planes", cinco_lugares(ranking(planes, Count("pk")))),
         ],
-        "talleres": [(org, taller, primeros(filas)) for (org, taller, _), filas in
+        "talleres": [(org, taller, cinco_lugares(filas)) for (org, taller, _), filas in
                      groupby(por_taller, lambda f: tuple(f[c] for c in grupos))],
         "actividad": presentes.aggregate(asistencias=Count("pk"), alumnos=Count("persona", distinct=True),
                                         talleres=Count("sesion__disciplina", distinct=True)),

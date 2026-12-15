@@ -23,35 +23,38 @@
 <section aria-labelledby="diplomas">
   <h2 class="h4" id="diplomas">Diplomas del período</h2>
   <div class="row g-3">
-  {% for titulo, unidad, ganadores in premios %}
-    <div class="col-12 col-md-4"><article class="card h-100 p-3">
-      <h3 class="h6">{{ titulo }}</h3>
-      {% if ganadores %}<p class="text-muted mb-1">{{ ganadores.0.total }} {{ unidad }}</p>{% endif %}
-      {% for fila in ganadores %}<strong>{{ fila.persona__nombres }} {{ fila.persona__apellidos }}</strong>{% empty %}<span>Sin registros</span>{% endfor %}
-    </article></div>
+  {% for titulo, unidad, lugares in premios %}
+    <div class="col-12 col-md-4"><details class="card"><summary class="p-3">
+      <strong>{{ titulo }}</strong>
+      {% if lugares %}<p class="text-muted mb-1">{{ lugares.0.total }} {{ unidad }}</p>{% endif %}
+      {% for fila in lugares.0.filas %}<strong class="d-block">{{ fila.persona__nombres }} {{ fila.persona__apellidos }}</strong>{% empty %}<span>Sin registros</span>{% endfor %}
+    </summary>{% include "plataformaelemental/_cinco_lugares.html" with lugares=lugares unidad=unidad only %}</details></div>
   {% endfor %}
   </div>
 </section>
 <section class="mt-4" aria-labelledby="por-taller">
   <h2 class="h4" id="por-taller">Mayor asistencia por taller</h2>
   <div class="list-group">
-  {% for org, taller, ganadores in talleres %}
-    <div class="list-group-item d-flex flex-wrap justify-content-between gap-2">
+  {% for org, taller, lugares in talleres %}
+    <details class="list-group-item p-0"><summary class="p-3">
       <div><strong>{{ taller }}</strong><small class="d-block text-muted">{{ org }}</small></div>
-      <div>{% for fila in ganadores %}{{ fila.persona__nombres }} {{ fila.persona__apellidos }}{% if not forloop.last %}, {% endif %}{% endfor %} · {{ ganadores.0.total }} clases</div>
-    </div>
+      <div>{% for fila in lugares.0.filas %}{{ fila.persona__nombres }} {{ fila.persona__apellidos }}{% if not forloop.last %}, {% endif %}{% endfor %} · {{ lugares.0.total }} clases</div>
+    </summary>{% include "plataformaelemental/_cinco_lugares.html" with lugares=lugares unidad="clases" only %}</details>
   {% empty %}<p>Sin asistencias presentes en el período.</p>{% endfor %}
   </div>
 </section>
 <section class="mt-4" aria-labelledby="actividad">
   <h2 class="h4" id="actividad">Actividad y finanzas</h2>
   <div class="row g-3">
-    <div class="col-md-4"><div class="card h-100 p-3"><h3 class="h6">Participación</h3>
-      <span>{{ actividad.alumnos }} alumnos con asistencia</span><span>{{ actividad.asistencias }} asistencias en {{ actividad.talleres }} talleres</span><span>{{ sesiones.cerradas }} sesiones cerradas · {{ sesiones.profesores }} profesores asignados</span><span>{{ marcas.ausentes }} ausencias · {{ marcas.justificadas }} justificadas</span></div></div>
-    <div class="col-md-4"><div class="card h-100 p-3"><h3 class="h6">Pagos</h3>
-      <span>{{ pagos.cantidad }} pagos por {{ pagos.monto|clp }}</span><span>{{ planes }} planes pagados</span><span>{{ deuda }} asistencias del período aún en deuda</span></div></div>
-    <div class="col-md-4"><div class="card h-100 p-3"><h3 class="h6">Caja</h3>
-      <span>Ingresos {{ caja.ingresos|clp }}</span><span>Egresos {{ caja.egresos|clp }}</span></div></div>
+    <div class="col-md-4"><details class="card"><summary class="p-3"><strong>Participación</strong>
+      <span class="d-block">{{ actividad.alumnos }} alumnos con asistencia</span><span class="d-block">{{ actividad.asistencias }} asistencias en {{ actividad.talleres }} talleres</span><span class="d-block">{{ sesiones.cerradas }} sesiones cerradas · {{ sesiones.profesores }} profesores asignados</span><span class="d-block">{{ marcas.ausentes }} ausencias · {{ marcas.justificadas }} justificadas</span></summary>
+      <h3 class="h6 px-3">Alumnos por clases asistidas</h3>{% include "plataformaelemental/_cinco_lugares.html" with lugares=participacion_ranking unidad="clases" only %}</details></div>
+    <div class="col-md-4"><details class="card"><summary class="p-3"><strong>Pagos</strong>
+      <span class="d-block">{{ pagos.cantidad }} pagos por {{ pagos.monto|clp }}</span><span class="d-block">{{ planes }} planes pagados</span><span class="d-block">{{ deuda }} asistencias del período aún en deuda</span></summary>
+      <h3 class="h6 px-3">Alumnos por monto pagado</h3>{% include "plataformaelemental/_cinco_lugares.html" with lugares=pagos_ranking dinero=True only %}</details></div>
+    <div class="col-md-4"><details class="card"><summary class="p-3"><strong>Caja</strong>
+      <span class="d-block">Ingresos {{ caja.ingresos|clp }}</span><span class="d-block">Egresos {{ caja.egresos|clp }}</span></summary>
+      <h3 class="h6 px-3">Categorías por ingresos</h3>{% include "plataformaelemental/_cinco_lugares.html" with lugares=caja_por_tipo.ingreso dinero=True only %}<h3 class="h6 px-3">Categorías por egresos</h3>{% include "plataformaelemental/_cinco_lugares.html" with lugares=caja_por_tipo.egreso dinero=True only %}</details></div>
   </div>
 </section>
 <p class="small text-muted mt-3">Cada presente en una sesión vigente cuenta como una asistencia. Cada pago de monto positivo asociado a un plan cuenta como un plan pagado. Se excluyen pagos revertidos. Todos los empates comparten el reconocimiento.</p>
