@@ -396,5 +396,7 @@ ejecutar desde la raíz del repositorio
 La plantilla usa pagos ficticios y listas de opciones sintéticas sin sesión
 autenticada. Requiere acceso al CDN de Bootstrap. Verifica posición del botón,
 apertura y cierre, y ancho del documento a 320, 390, 768 y 1280 px. Guarda
-[capturas del componente](../evidencia/cobros-20261222/). El render sin petición
+[capturas compactas](../evidencia/cobros-compactos-20261222/) y comprueba
+el alto de botones y el despliegue de nombres. Se conserva la
+[versión anterior](../evidencia/cobros-20261222/). El render sin petición
 puede avisar de CSRF porque la prueba no envía el formulario.

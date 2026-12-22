@@ -227,7 +227,13 @@ documentación transversal del workspace.
 ### Presentación de cobros docentes
 
 Registrar pago aparece en la cabecera del panel y en Mis cobros. El acceso
-desde el panel abre el formulario sobre el listado. En móvil cada fila alinea
-estudiante y monto, con fecha y medio de pago debajo. La reversa se distingue
-por la etiqueta y el monto tachado. Editar y revertir mantienen los permisos
-existentes. [Captura móvil con datos ficticios](../evidencia/cobros-20261222/390.png).
+desde el panel abre el formulario sobre el listado. En Mis cobros cada fila muestra nombre, fecha de pago y monto total en CLP.
+Al pulsar un nombre truncado se despliega completo. El medio de pago sigue en el
+formulario. La reversa se distingue por etiqueta y monto tachado. Editar y
+revertir mantienen los permisos existentes.
+
+Los filtros combinan plan y monto exacto. Sus opciones corresponden a los pagos
+de la organización y período antes de aplicar los filtros locales, incluidos
+revertidos y planes históricos. Sin plan agrupa pagos sin referencia de plan.
+El orden inicial es fecha descendente. Se puede invertir u ordenar por nombres,
+apellidos como desempate, o por monto total. [Captura móvil sintética](../evidencia/cobros-compactos-20261222/390.png).

@@ -7,7 +7,7 @@ from django.contrib.auth import get_user_model
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import BigIntegerField, Count, DateField, ExpressionWrapper, F, IntegerField, OuterRef, Prefetch, Q, Subquery, Sum, Value
-from django.db.models.functions import Coalesce
+from django.db.models.functions import Coalesce, Lower
 from django.shortcuts import get_object_or_404, redirect, render
 from django.http import Http404
 from django.core.exceptions import ValidationError
@@ -869,6 +869,41 @@ def mi_perfil_editar(request):
     })
 
 
+def _filtrar_cobros(pagos, params, organizacion):
+    ordenes = {
+        "fecha_desc": ("Fecha · más recientes", ("-fecha_pago",)),
+        "fecha_asc": ("Fecha · más antiguos", ("fecha_pago",)),
+        "nombre_asc": ("Nombre · A a Z", (Lower("persona__nombres"), Lower("persona__apellidos"))),
+        "nombre_desc": ("Nombre · Z a A", (Lower("persona__nombres").desc(), Lower("persona__apellidos").desc())),
+        "valor_asc": ("Valor · menor a mayor", ("monto_total",)),
+        "valor_desc": ("Valor · mayor a menor", ("-monto_total",)),
+    }
+    orden = params.get("orden")
+    if orden not in ordenes:
+        orden = "fecha_desc"
+    planes = {
+        str(pk): nombre for pk, nombre in organizacion.planes_pago.filter(
+            pk__in=pagos.order_by().values("plan_id")
+        ).order_by("nombre").values_list("pk", "nombre")
+    }
+    if pagos.filter(plan_id=None).exists():
+        planes["sin_plan"] = "Sin plan"
+    montos = {str(m): m for m in pagos.order_by("monto_total").values_list("monto_total", flat=True).distinct()}
+    plan = params.get("plan_pago", "")
+    monto = params.get("monto_pago", "")
+    if plan in planes:
+        pagos = pagos.filter(plan_id=None if plan == "sin_plan" else int(plan))
+    if monto in montos:
+        pagos = pagos.filter(monto_total=montos[monto])
+    filtros = {
+        "planes": planes.items(), "montos": montos.items(),
+        "ordenes": [(key, value[0]) for key, value in ordenes.items()],
+        "plan": plan, "monto": monto, "orden": orden,
+        "globales": [(k, params[k]) for k in ("periodo_mes", "periodo_anio", "organizacion") if params.get(k)],
+    }
+    return pagos.order_by(*ordenes[orden][1], "-pk"), filtros
+
+
 @login_required
 def persona_detail(request, pk, *, solo_cobros=False):
     context = _base_context(request)
@@ -1196,6 +1231,10 @@ def persona_detail(request, pk, *, solo_cobros=False):
         monto_retencion_sii_profesor = (pago_bruto_profesor * retencion_sii_profesor) / Decimal("100")
         monto_neto_profesor = pago_bruto_profesor - monto_retencion_sii_profesor
 
+    pagos_docente = aplicar_periodo(pagos_docente, "fecha_pago", request=request)
+    if solo_cobros:
+        pagos_docente, context["filtros_cobros"] = _filtrar_cobros(pagos_docente, request.GET, organizacion)
+
     context.update(
         {
             "persona_obj": persona,
@@ -1230,7 +1269,7 @@ def persona_detail(request, pk, *, solo_cobros=False):
             "organizacion_pago_profesor": organizacion,
             "personas_pago_profesor": estudiantes_pago_profesor,
             "form_pago_profesor": form_pago_profesor,
-            "pagos_docente": aplicar_periodo(pagos_docente, "fecha_pago", request=request),
+            "pagos_docente": pagos_docente,
             "pago_edicion_docente": pago_edicion,
             "reversa_pendiente_docente": reversa_pendiente,
             "form_reversa_docente": form_reversa,

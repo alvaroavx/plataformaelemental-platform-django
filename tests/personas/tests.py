@@ -23,7 +23,7 @@ from allauth.socialaccount.providers.google.views import GoogleOAuth2Adapter
 from auditoria.models import AuditLog
 from asistencias.forms import PersonaRapidaForm
 from asistencias.models import Asistencia, Disciplina, SesionClase
-from finanzas.models import AttendanceConsumption, Payment
+from finanzas.models import AttendanceConsumption, Payment, PaymentPlan
 
 from personas.admin import PersonaRolBulkForm
 from personas.auth_google import AdaptadorSocialGoogleElemental
@@ -1030,6 +1030,36 @@ class PersonasOrganizacionesTests(TestCase):
         panel = self.client.get(url, dict(filtros, organizacion=self.org.pk))
         saldo, = panel.context["estudiantes_con_clases_restantes"]
         self.assertEqual((saldo["persona"], saldo["saldo_clases"]), (self.estudiante, 2))
+
+    def test_cobros_filtra_y_ordena_solo_pagos_del_periodo(self):
+        usuario = get_user_model().objects.create_user("docente_filtros")
+        self.profesor.user = usuario
+        self.profesor.save(update_fields=["user"])
+        self.client.force_login(usuario)
+        url = reverse("personas:mis_cobros", args=[self.profesor.pk])
+        filtros = {"periodo_mes": 3, "periodo_anio": 2026, "organizacion": self.org.pk}
+        plan = PaymentPlan.objects.create(organizacion=self.org, nombre="Mensual", precio=9000)
+        otra = Persona.objects.create(nombres="Zoe", apellidos="Prueba")
+        PersonaRol.objects.create(persona=otra, organizacion=self.org, rol=self.rol_estudiante, activo=True)
+        for fecha, monto in [("2026-03-15", 9000), ("2026-04-01", 19000)]:
+            Payment.objects.create(persona=otra, organizacion=self.org, fecha_pago=fecha, plan=plan,
+                                   monto_referencia=monto, aplica_iva=False, clases_asignadas=1)
+
+        def nombres(**params):
+            respuesta = self.client.get(url, {**filtros, **params})
+            return [p.persona for p in respuesta.context["pagos_docente"]]
+
+        respuesta = self.client.get(url, filtros)
+        self.assertEqual(list(respuesta.context["filtros_cobros"]["montos"]), [("9000", 9000), ("12000", 12000)])
+        self.assertContains(respuesta, "Mensual")
+        self.assertContains(respuesta, "Sin plan")
+        self.assertEqual(nombres(plan_pago=plan.pk, monto_pago=9000), [otra])
+        self.assertEqual(nombres(plan_pago="sin_plan"), [self.estudiante])
+        self.assertEqual(nombres(plan_pago=plan.pk, monto_pago=12000), [])
+        for orden in ("fecha_desc", "nombre_desc", "valor_asc"):
+            self.assertEqual(nombres(orden=orden), [otra, self.estudiante])
+        for orden in ("fecha_asc", "nombre_asc", "valor_desc"):
+            self.assertEqual(nombres(orden=orden), [self.estudiante, otra])
 
     def test_profesor_puede_registrar_pago_desde_su_perfil_en_su_organizacion(self):
         User = get_user_model()

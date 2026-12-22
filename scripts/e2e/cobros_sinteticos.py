@@ -29,6 +29,11 @@ pagos = [
 ]
 print(render_to_string("personas/mis_cobros.html", {
     "personas_pago_profesor": [1], "form_pago_profesor": form,
+    "filtros_cobros": {
+        "planes": [("1", "Mensual"), ("sin_plan", "Sin plan")],
+        "montos": [(str(m), m) for m in sorted({p["monto_total"] for p in pagos})],
+        "ordenes": [("fecha_desc", "Fecha · más recientes")],
+    },
     "pagos_docente": pagos, "puede_registrar_pago_profesor": True,
     "organizacion_pago_profesor": {"nombre": "Escuela de ejemplo"},
     "request": {"user": {"pk": 1}},

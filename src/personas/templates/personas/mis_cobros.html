@@ -1,5 +1,44 @@
 {% extends "personas/base_personas.html" %}
 {% block title %}Mis cobros · Elemental Apps{% endblock %}
+{% block extra_head %}
+<style>
+  #pagos-profesor .cobro-fila { grid-template-columns: minmax(0, 1fr); gap: .35rem; }
+  .cobro-linea {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(5rem, max-content);
+    align-items: center;
+    gap: .5rem;
+    font-size: 1.125rem;
+  }
+  .cobro-linea time { font-size: .75rem; font-variant-numeric: tabular-nums; }
+  .cobro-nombre summary {
+    font-weight: 600;
+    list-style: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .cobro-nombre summary::-webkit-details-marker { display: none; }
+  .cobro-nombre[open] summary { white-space: normal; overflow-wrap: anywhere; }
+  #pagos-profesor .cobro-monto { grid-area: auto; text-align: right; }
+  #pagos-profesor .cobro-fila > :last-child:not(.cobro-linea) { justify-self: end; }
+  #pagos-profesor .btn.btn-sm { min-height: 32px; padding: .25rem .65rem; font-weight: 600; }
+  #pagos-profesor .cobro-acciones a { flex: auto; }
+  #pagos-profesor .btn-outline-primary { background: var(--bs-primary); color: white; }
+  #pagos-profesor .btn-outline-primary:hover { background: #0a58ca; }
+  #pagos-profesor .btn-outline-danger { background: var(--bs-danger-bg-subtle); color: var(--bs-danger-text-emphasis); border-color: var(--bs-danger-border-subtle); }
+  #pagos-profesor .btn-outline-danger:hover { background: var(--bs-danger); color: white; }
+  @media (min-width: 768px) {
+    #pagos-profesor .cobro-fila { grid-template-columns: minmax(0, 1fr) 10rem; align-items: center; }
+    .cobro-linea { grid-template-columns: minmax(0, 1fr) auto 8rem; }
+  }
+  @media (max-width: 375px) {
+    #pagos-profesor > .card { padding-inline: .5rem; }
+    .cobro-linea { gap: .3rem; font-size: 1.0625rem; }
+    .cobro-linea time { font-size: .6875rem; }
+  }
+</style>
+{% endblock %}
 {% block content %}
 <div class="mt-4">
   {% include "personas/_cobros_docente.html" %}

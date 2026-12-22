@@ -75,6 +75,7 @@
       </div>
     </div>
   {% endif %}
+  {% if filtros_cobros %}{% include "personas/_filtros_cobros.html" %}{% endif %}
   <div class="card card-body{% if not form_reversa_docente %} py-1{% endif %}">
     {% if form_reversa_docente %}
     <form method="post" action="{{ perfil_pago_docente_url }}" class="mb-3">
@@ -89,12 +90,21 @@
     {% endif %}
     <ul class="list-group list-group-flush">
       {% for cobro in pagos_docente %}
-      <li class="list-group-item px-0 py-3 cobro-fila">
+      <li class="list-group-item px-0 {% if filtros_cobros %}py-2{% else %}py-3{% endif %} cobro-fila">
+        {% if filtros_cobros %}
+        <div class="cobro-linea">
+          <details class="cobro-nombre">
+            <summary title="{{ cobro.persona }}">{{ cobro.persona }}</summary>
+          </details>
+          <time datetime="{{ cobro.fecha_pago|date:'Y-m-d' }}" class="text-body-secondary">{{ cobro.fecha_pago|date:"d/m/Y" }}</time>
+        {% else %}
         <div class="cobro-datos">
           <div class="fw-semibold text-break">{{ cobro.persona }}</div>
           <div class="small text-body-secondary">{{ cobro.fecha_pago|date:"d/m/Y" }} · {{ cobro.get_metodo_pago_display }}</div>
         </div>
+        {% endif %}
         <strong class="cobro-monto{% if cobro.revertido_en %} text-body-secondary text-decoration-line-through{% endif %}">{{ cobro.monto_total|clp }}</strong>
+        {% if filtros_cobros %}</div>{% endif %}
         {% if cobro.revertido_en %}
         <span class="badge text-bg-secondary">Revertido</span>
         {% elif puede_administrar_cobros %}
@@ -107,7 +117,7 @@
         {% endif %}
       </li>
       {% empty %}
-      <li class="list-group-item px-0 text-muted">No hay cobros en esta organización para el período seleccionado.</li>
+      <li class="list-group-item px-0 text-muted">{% if filtros_cobros.montos %}No hay pagos para estos filtros.{% else %}No hay cobros en esta organización para el período seleccionado.{% endif %}</li>
       {% endfor %}
     </ul>
   </div>
