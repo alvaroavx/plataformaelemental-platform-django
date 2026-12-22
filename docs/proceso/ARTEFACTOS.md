@@ -383,3 +383,18 @@ Si una herramienta nueva reemplaza otra, no se borra silenciosamente la anterior
 Debe marcarse como `reemplazada`, indicar fecha y enlazar la versión canónica. Si
 la versión anterior contenía un secreto o dato prohibido, no se copia: se conserva
 solo una descripción sanitizada del motivo y se rota el secreto si correspondía.
+
+### Cobros docentes en Chrome · 2026-12-22
+
+Con el entorno local de Django cargado, Puppeteer instalado y Chrome disponible,
+ejecutar desde la raíz del repositorio
+
+```bash
+.venv/bin/python manage.py shell -v 0 < scripts/e2e/cobros_sinteticos.py | node scripts/e2e/cobros_responsive.cjs
+```
+
+La plantilla usa pagos ficticios y listas de opciones sintéticas sin sesión
+autenticada. Requiere acceso al CDN de Bootstrap. Verifica posición del botón,
+apertura y cierre, y ancho del documento a 320, 390, 768 y 1280 px. Guarda
+[capturas del componente](../evidencia/cobros-20261222/). El render sin petición
+puede avisar de CSRF porque la prueba no envía el formulario.

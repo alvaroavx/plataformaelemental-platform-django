@@ -1048,7 +1048,7 @@ class PersonasOrganizacionesTests(TestCase):
         self.assertContains(panel, "Registrar pago")
         self.assertNotContains(panel, reverse("personas:persona_detail", args=[self.estudiante.pk]))
         response = self.client.get(registro)
-        self.assertContains(response, 'id="registro-pago" class="mx-3 mb-3" open')
+        self.assertContains(response, 'id="registro-pago" class="collapse show"')
 
 
         self.assertEqual(response.status_code, 200)

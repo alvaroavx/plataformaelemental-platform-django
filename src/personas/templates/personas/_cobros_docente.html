@@ -1,69 +1,114 @@
 {% load formato %}
-        <section id="pagos-profesor" class="card mb-3">
-          <h3 class="h5 card-header">Cobros de {{ organizacion_pago_profesor.nombre }}</h3>
-          <div class="card-body">
-            {% if form_reversa_docente %}
-            <form method="post" action="{{ perfil_pago_docente_url }}" class="mb-3">
-              {% csrf_token %}
-              <input type="hidden" name="accion" value="revertir_pago_profesor">
-              <input type="hidden" name="pago_docente_id" value="{{ reversa_pendiente_docente.pk }}">
-              <p>Revertir el pago de {{ reversa_pendiente_docente.persona }} por {{ reversa_pendiente_docente.monto_total|clp }}.</p>
-              {{ form_reversa_docente.as_p }}
-              <button type="submit" class="btn btn-danger">Confirmar reversa</button>
-              <a href="{{ perfil_pago_docente_url }}" class="btn btn-outline-secondary">Cancelar</a>
-            </form>
-            {% endif %}
-            <ul class="list-group list-group-flush">
-              {% for cobro in pagos_docente %}
-              <li class="list-group-item px-0 d-flex flex-wrap align-items-center justify-content-between gap-2">
-                <span>{{ cobro.persona }} · {{ cobro.fecha_pago|date:"d/m/Y" }} · {{ cobro.monto_total|clp }}</span>
-                {% if cobro.revertido_en %}
-                <span class="badge text-bg-secondary">Revertido</span>
-                {% elif puede_administrar_cobros %}
-                <a class="btn btn-sm btn-outline-primary" href="{% url 'finanzas:pago_edit' cobro.pk %}?{{ request.GET.urlencode }}">Editar</a>
-                {% elif cobro.registrado_por_id == request.user.pk and not cobro.lote_id %}
-                <div class="d-flex gap-2">
-                  <a class="btn btn-sm btn-outline-primary" href="?{{ query_pago_docente }}&amp;editar_pago={{ cobro.pk }}#pagos-profesor">Editar</a>
-                  <a class="btn btn-sm btn-outline-danger" href="?{{ query_pago_docente }}&amp;revertir_pago={{ cobro.pk }}#pagos-profesor">Revertir</a>
-                </div>
-                {% endif %}
-              </li>
-              {% empty %}
-              <li class="list-group-item px-0 text-muted">No hay cobros en esta organización para el período seleccionado.</li>
-              {% endfor %}
-            </ul>
+<style>
+  #pagos-profesor { scroll-margin-top: 6rem; }
+  #registro-pago { scroll-margin-top: 6rem; }
+  .cobro-fila {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .65rem .85rem;
+  }
+  .cobro-monto { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cobro-fila > :nth-child(3) { grid-column: 1 / -1; justify-self: start; }
+  @media (max-width: 767.98px) {
+    #pagos-profesor .btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+    #pagos-profesor .elemental-page-actions, #pagos-profesor .elemental-page-actions button { width: 100%; }
+    .cobro-fila { align-items: start; row-gap: .25rem; }
+    .cobro-datos { display: contents; }
+    .cobro-datos .small { grid-row: 2; grid-column: 1 / -1; }
+    .cobro-monto { grid-row: 1; grid-column: 2; }
+    .cobro-fila > :nth-child(3) { margin-top: .5rem; }
+    .cobro-fila > .cobro-acciones { justify-self: stretch; }
+    .cobro-acciones a { flex: 1; }
+    #registro-pago input, #registro-pago select, #registro-pago textarea { max-width: 100%; }
+    #registro-pago .form-control, #registro-pago .form-select { min-height: 44px; }
+    #registro-pago button[type="submit"] { width: 100%; }
+  }
+  @media (min-width: 992px) {
+    .cobro-fila { grid-template-columns: minmax(0, 1fr) auto 10rem; }
+    .cobro-fila > :nth-child(3) { grid-column: 3; justify-self: end; }
+  }
+</style>
+<section id="pagos-profesor" class="mb-3">
+  <header class="elemental-page-header d-flex flex-wrap justify-content-between align-items-center mb-3">
+    <h2 class="h4 mb-0 text-break">Cobros de {{ organizacion_pago_profesor.nombre }}</h2>
+    {% if puede_registrar_pago_profesor and not form_reversa_docente %}
+      <div class="elemental-page-actions">
+        <button class="btn btn-sm btn-success d-inline-flex align-items-center gap-2" type="button"
+                data-bs-toggle="collapse" data-bs-target="#registro-pago" aria-controls="registro-pago"
+                aria-expanded="{% if abrir_pago_profesor or pago_edicion_docente %}true{% else %}false{% endif %}">
+          <i class="bi bi-cash-coin" aria-hidden="true"></i>{% if pago_edicion_docente %}Editar pago{% else %}Registrar pago{% endif %}
+        </button>
+      </div>
+    {% endif %}
+  </header>
+  {% if puede_registrar_pago_profesor and not form_reversa_docente %}
+    <div id="registro-pago" class="collapse{% if abrir_pago_profesor or pago_edicion_docente %} show{% endif %}">
+      <div class="card card-body mb-3">
+        <h3 class="h5">{% if pago_edicion_docente %}Editar pago{% else %}Registrar pago de una persona{% endif %}</h3>
+        <p class="small text-muted">Registra un pago para una persona con rol estudiante activo en {{ organizacion_pago_profesor.nombre }}.</p>
+        {% if personas_pago_profesor %}
+        <form method="post" action="{{ perfil_pago_docente_url }}" class="row g-3">
+          {% csrf_token %}
+          {% if pago_edicion_docente %}
+          <input type="hidden" name="accion" value="editar_pago_profesor">
+          <input type="hidden" name="pago_docente_id" value="{{ pago_edicion_docente.pk }}">
+          {% else %}
+          <input type="hidden" name="accion" value="registrar_pago_profesor">
+          {% endif %}
+          {{ form_pago_profesor.organizacion }}
+          {% for field in form_pago_profesor.visible_fields %}
+          <div class="col-12 col-md-6">
+            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
           </div>
-        {% if puede_registrar_pago_profesor %}
-        <details id="registro-pago" class="mx-3 mb-3"{% if abrir_pago_profesor or pago_edicion_docente %} open{% endif %}>
-          <summary class="card-header" style="cursor:pointer">{% if pago_edicion_docente %}Editar pago{% else %}Registrar pago de una persona{% endif %}</summary>
-          <div class="card-body">
-            <p class="small text-muted">Registra un pago para una persona con rol estudiante activo en {{ organizacion_pago_profesor.nombre }}.</p>
-            {% if personas_pago_profesor %}
-            <form method="post" action="{{ perfil_pago_docente_url }}" class="row g-3">
-              {% csrf_token %}
-              {% if pago_edicion_docente %}
-              <input type="hidden" name="accion" value="editar_pago_profesor">
-              <input type="hidden" name="pago_docente_id" value="{{ pago_edicion_docente.pk }}">
-              {% else %}
-              <input type="hidden" name="accion" value="registrar_pago_profesor">
-              {% endif %}
-              {{ form_pago_profesor.organizacion }}
-              {% for field in form_pago_profesor.visible_fields %}
-              <div class="col-12 col-md-6">
-                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
-                {{ field }}
-                {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
-              </div>
-              {% endfor %}
-              {% for error in form_pago_profesor.non_field_errors %}<div class="col-12"><div class="alert alert-danger mb-0">{{ error }}</div></div>{% endfor %}
-              <div class="col-12 d-flex justify-content-end">
-                <button class="btn btn-success" type="submit"><i class="bi bi-cash-coin me-1"></i>Guardar pago</button>
-              </div>
-            </form>
-            {% else %}
-            <div class="text-muted">No hay personas con rol estudiante activo en esta organización.</div>
-            {% endif %}
+          {% endfor %}
+          {% for error in form_pago_profesor.non_field_errors %}<div class="col-12"><div class="alert alert-danger mb-0">{{ error }}</div></div>{% endfor %}
+          <div class="col-12 d-flex justify-content-end">
+            <button class="btn btn-success" type="submit"><i class="bi bi-cash-coin me-1"></i>Guardar pago</button>
           </div>
-        </details>
+        </form>
+        {% else %}
+        <div class="text-muted">No hay personas con rol estudiante activo en esta organización.</div>
         {% endif %}
-        </section>
+      </div>
+    </div>
+  {% endif %}
+  <div class="card card-body{% if not form_reversa_docente %} py-1{% endif %}">
+    {% if form_reversa_docente %}
+    <form method="post" action="{{ perfil_pago_docente_url }}" class="mb-3">
+      {% csrf_token %}
+      <input type="hidden" name="accion" value="revertir_pago_profesor">
+      <input type="hidden" name="pago_docente_id" value="{{ reversa_pendiente_docente.pk }}">
+      <p>Revertir el pago de {{ reversa_pendiente_docente.persona }} por {{ reversa_pendiente_docente.monto_total|clp }}.</p>
+      {{ form_reversa_docente.as_p }}
+      <button type="submit" class="btn btn-danger">Confirmar reversa</button>
+      <a href="{{ perfil_pago_docente_url }}" class="btn btn-outline-secondary">Cancelar</a>
+    </form>
+    {% endif %}
+    <ul class="list-group list-group-flush">
+      {% for cobro in pagos_docente %}
+      <li class="list-group-item px-0 py-3 cobro-fila">
+        <div class="cobro-datos">
+          <div class="fw-semibold text-break">{{ cobro.persona }}</div>
+          <div class="small text-body-secondary">{{ cobro.fecha_pago|date:"d/m/Y" }} · {{ cobro.get_metodo_pago_display }}</div>
+        </div>
+        <strong class="cobro-monto{% if cobro.revertido_en %} text-body-secondary text-decoration-line-through{% endif %}">{{ cobro.monto_total|clp }}</strong>
+        {% if cobro.revertido_en %}
+        <span class="badge text-bg-secondary">Revertido</span>
+        {% elif puede_administrar_cobros %}
+        <a class="btn btn-sm btn-outline-primary" href="{% url 'finanzas:pago_edit' cobro.pk %}?{{ request.GET.urlencode }}">Editar</a>
+        {% elif cobro.registrado_por_id == request.user.pk and not cobro.lote_id %}
+        <div class="d-flex gap-2 cobro-acciones">
+          <a class="btn btn-sm btn-outline-primary" href="?{{ query_pago_docente }}&amp;editar_pago={{ cobro.pk }}#pagos-profesor">Editar</a>
+          <a class="btn btn-sm btn-outline-danger" href="?{{ query_pago_docente }}&amp;revertir_pago={{ cobro.pk }}#pagos-profesor">Revertir</a>
+        </div>
+        {% endif %}
+      </li>
+      {% empty %}
+      <li class="list-group-item px-0 text-muted">No hay cobros en esta organización para el período seleccionado.</li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>

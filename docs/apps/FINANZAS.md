@@ -223,3 +223,11 @@ python manage.py test finanzas
 
 El detalle de la frontera con Cuadratura está en el ADR 0015 y en la
 documentación transversal del workspace.
+
+### Presentación de cobros docentes
+
+Registrar pago aparece en la cabecera del panel y en Mis cobros. El acceso
+desde el panel abre el formulario sobre el listado. En móvil cada fila alinea
+estudiante y monto, con fecha y medio de pago debajo. La reversa se distingue
+por la etiqueta y el monto tachado. Editar y revertir mantienen los permisos
+existentes. [Captura móvil con datos ficticios](../evidencia/cobros-20261222/390.png).
