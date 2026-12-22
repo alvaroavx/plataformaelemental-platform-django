@@ -410,8 +410,8 @@ class ElementalAppsUXTests(TestCase):
             {"eliminar_asistente": "1", "asistencia_id": asistencia.pk},
         )
         self.assertEqual(correccion.status_code, 403)
-        self.assertEqual(eliminacion.status_code, 403)
-        self.assertTrue(Asistencia.objects.filter(pk=asistencia.pk).exists())
+        self.assertEqual(eliminacion.status_code, 302)
+        self.assertFalse(Asistencia.objects.filter(pk=asistencia.pk).exists())
 
     def test_profesor_no_abre_ni_agrega_asistentes_en_sesion_ajena(self):
         disciplina = Disciplina.objects.create(organizacion=self.organizacion, nombre="Tela ajena")

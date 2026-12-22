@@ -108,9 +108,14 @@
               <div class="text-muted small text-uppercase fw-semibold">{% if jornada_hoy.modo_profesor %}Mi jornada de hoy{% else %}Jornada de hoy{% endif %}</div>
               <h2 class="h4 mb-0" id="jornada-hoy-titulo">{{ jornada_hoy.fecha_hoy|date:'l d \d\e F'|capfirst }}</h2>
             </div>
-            <a class="btn btn-sm btn-outline-primary" href="{{ jornada_hoy.gestion_url }}">
-              <span class="elemental-button-content"><i class="bi {% if jornada_hoy.modo_profesor %}bi-calendar2-check{% else %}bi-calendar3{% endif %}" aria-hidden="true"></i><span>{% if jornada_hoy.modo_profesor %}Ir a mis clases{% else %}Gestionar sesiones{% endif %}</span></span>
-            </a>
+            <div class="d-flex flex-wrap gap-2">
+              {% if registro_pago_url %}
+                <a class="btn btn-sm btn-primary" href="{{ registro_pago_url }}"><i class="bi bi-cash-coin" aria-hidden="true"></i> Registrar pago</a>
+              {% endif %}
+              <a class="btn btn-sm btn-outline-primary" href="{{ jornada_hoy.gestion_url }}">
+                <span class="elemental-button-content"><i class="bi {% if jornada_hoy.modo_profesor %}bi-calendar2-check{% else %}bi-calendar3{% endif %}" aria-hidden="true"></i><span>{% if jornada_hoy.modo_profesor %}Ir a mis clases{% else %}Gestionar sesiones{% endif %}</span></span>
+              </a>
+            </div>
           </div>
           {% if jornada_hoy.sesiones %}
             <div class="row g-2">
@@ -261,7 +266,10 @@
 
     </div>
 
-    {% if estudiantes_con_deuda or estudiantes_con_mas_asistencia or estudiantes_con_clases_restantes or dashboard_academico %}
+    {% if jornada_hoy.modo_profesor and not registro_pago_url %}
+      <p class="alert alert-info">Selecciona una organización para ver el seguimiento de estudiantes y registrar pagos.</p>
+    {% endif %}
+    {% if registro_pago_url or dashboard_academico %}
       <section class="mt-4" aria-labelledby="seguimiento-estudiantes-titulo">
         <div class="mb-3">
           <div class="text-muted small text-uppercase fw-semibold">Estudiantes</div>
@@ -280,7 +288,7 @@
                   <thead><tr><th>Estudiante</th><th class="text-end">Clases</th></tr></thead>
                   <tbody>
                     {% for persona in estudiantes_con_deuda %}
-                      <tr><td><a href="{% url 'personas:persona_detail' persona.pk %}?{{ dashboard_query_global }}">{{ persona }}</a></td><td class="text-end">{{ persona.clases_deuda }}</td></tr>
+                      <tr><td>{% if jornada_hoy.modo_profesor %}{{ persona }}{% else %}<a href="{% url 'personas:persona_detail' persona.pk %}?{{ dashboard_query_global }}">{{ persona }}</a>{% endif %}</td><td class="text-end">{{ persona.clases_deuda }}</td></tr>
                     {% empty %}
                       <tr><td colspan="2" class="text-muted">Sin deuda en el período.</td></tr>
                     {% endfor %}
@@ -301,7 +309,7 @@
                   <thead><tr><th>Estudiante</th><th class="text-end">Clases</th></tr></thead>
                   <tbody>
                     {% for persona in estudiantes_con_mas_asistencia %}
-                      <tr data-data-row="true"><td><a href="{% url 'personas:persona_detail' persona.pk %}?{{ dashboard_query_global }}">{{ persona }}</a></td><td class="text-end">{{ persona.total_asistencias_mes }}</td></tr>
+                      <tr data-data-row="true"><td>{% if jornada_hoy.modo_profesor %}{{ persona }}{% else %}<a href="{% url 'personas:persona_detail' persona.pk %}?{{ dashboard_query_global }}">{{ persona }}</a>{% endif %}</td><td class="text-end">{{ persona.total_asistencias_mes }}</td></tr>
                     {% empty %}
                       <tr data-empty-row="true"><td class="text-muted">Sin asistencias registradas.</td><td class="text-end text-muted">-</td></tr>
                     {% endfor %}
@@ -323,7 +331,7 @@
                   <tbody>
                     {% for item in estudiantes_con_clases_restantes %}
                       <tr>
-                        <td><a href="{% url 'personas:persona_detail' item.persona.pk %}?{{ dashboard_query_global }}">{{ item.persona }}</a><div class="small text-muted">{{ item.clases_pagadas }} pagadas · {{ item.clases_consumidas }} usadas</div></td>
+                        <td>{% if jornada_hoy.modo_profesor %}{{ item.persona }}{% else %}<a href="{% url 'personas:persona_detail' item.persona.pk %}?{{ dashboard_query_global }}">{{ item.persona }}</a>{% endif %}<div class="small text-muted">{{ item.clases_pagadas }} pagadas · {{ item.clases_consumidas }} usadas</div></td>
                         <td class="text-end">{{ item.saldo_clases }}</td>
                       </tr>
                     {% empty %}

@@ -660,3 +660,12 @@ Motivo:
 - evita mantener endpoints "por si acaso"
 
 Las asistencias se operan desde HTML server-rendered hasta nueva decision explicita.
+
+## Seguimiento en el panel docente
+
+La jornada mantiene las sesiones propias de hoy. Para una única organización
+docente autorizada, el seguimiento usa los mismos estudiantes con rol activo y
+el mismo período que el panel académico. Muestra deuda en clases, ranking de
+asistencias y saldos positivos (clases pagadas menos consumidas en el período).
+Los nombres se muestran sin enlaces a fichas administrativas. Con varias
+organizaciones se pide seleccionar una antes de calcular el seguimiento.

@@ -201,7 +201,10 @@ Implementación: `src/finanzas/services/cuadratura_v1.py` (`prepare_month`,
 - Profesor no recibe acceso general a Finanzas ni a `ver_finanzas`. La excepción
   de ADR-0025 permite registrar un pago individual desde su propio perfil,
   limitado a estudiantes y planes activos de la organización donde tiene rol
-  Profesor activo. **Mis cobros** lista todos los pagos de la organización en
+  Profesor activo. El panel docente abre el formulario de **Registrar pago** en
+  **Mis cobros** con el período y la organización del panel. Si hay varias
+  organizaciones docentes, se debe elegir una para acceder desde el panel.
+  **Mis cobros** lista todos los pagos de la organización en
   el período seleccionado. El docente puede editar y revertir sus propios pagos
   individuales vigentes. Administración edita los pagos vigentes de cualquier
   origen con el formulario de Finanzas. Exportación y pago masivo conservan sus permisos propios. El alta usa `crear_pago_operacional` y conserva

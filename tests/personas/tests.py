@@ -1013,6 +1013,24 @@ class PersonasOrganizacionesTests(TestCase):
         self.assertNotContains(self.client.get(reverse("personas:mi_perfil")), "Editar perfil")
         self.assertEqual(self.client.post(url, {"nombres": "Otro"}).status_code, 404)
 
+    def test_panel_docente_separa_organizaciones_y_saldos(self):
+        usuario = get_user_model().objects.create_user("docente_dos_organizaciones")
+        self.profesor.user = usuario
+        self.profesor.save(update_fields=["user"])
+        otra = Organizacion.objects.create(nombre="Otra escuela", razon_social="Otra escuela", rut="11.111.111-1")
+        PersonaRol.objects.create(persona=self.profesor, rol=self.rol_profesor, organizacion=otra, activo=True)
+        self.client.force_login(usuario)
+        url = reverse("elemental_apps")
+        filtros = {"periodo_mes": 3, "periodo_anio": 2026}
+        panel = self.client.get(url, filtros)
+        self.assertContains(panel, "Selecciona una organización para ver el seguimiento")
+        self.assertNotIn("registro_pago_url", panel.context)
+        panel = self.client.get(url, dict(filtros, organizacion=otra.pk))
+        self.assertEqual(panel.context["estudiantes_con_clases_restantes"], [])
+        panel = self.client.get(url, dict(filtros, organizacion=self.org.pk))
+        saldo, = panel.context["estudiantes_con_clases_restantes"]
+        self.assertEqual((saldo["persona"], saldo["saldo_clases"]), (self.estudiante, 2))
+
     def test_profesor_puede_registrar_pago_desde_su_perfil_en_su_organizacion(self):
         User = get_user_model()
         usuario_profesor = User.objects.create_user("profesor_pago", password=TEST_PASSWORD)
@@ -1022,7 +1040,16 @@ class PersonasOrganizacionesTests(TestCase):
         query = f"periodo_mes=3&periodo_anio=2026&organizacion={self.org.pk}"
         url = f"{reverse('personas:mis_cobros', kwargs={'pk': self.profesor.pk})}?{query}"
 
-        response = self.client.get(url)
+        panel = self.client.get(f"{reverse('elemental_apps')}?{query}")
+        for titulo in ("Estudiantes con deuda", "Estudiantes con más asistencia", "Alumnos con clases disponibles"):
+            self.assertContains(panel, titulo)
+        registro = panel.context["registro_pago_url"]
+        self.assertEqual(registro, f"{url}&nuevo_pago=1#registro-pago")
+        self.assertContains(panel, "Registrar pago")
+        self.assertNotContains(panel, reverse("personas:persona_detail", args=[self.estudiante.pk]))
+        response = self.client.get(registro)
+        self.assertContains(response, 'id="registro-pago" class="mx-3 mb-3" open')
+
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Registrar pago de una persona")

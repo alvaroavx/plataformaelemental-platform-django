@@ -462,7 +462,7 @@
         {% csrf_token %}
         <div class="modal-header">
           <div>
-            <h2 class="modal-title h5" id="nuevaPersonaSesionModalLabel">Nueva persona</h2>
+            <h2 class="modal-title h5" id="nuevaPersonaSesionModalLabel">{% if puede_administrar_personas %}Nueva persona{% else %}Agregar persona{% endif %}</h2>
             <div class="text-muted small">Se asignará como estudiante en {{ sesion.disciplina.organizacion }}{% if not puede_administrar_personas %} y se agregará a esta sesión{% endif %}.</div>
           </div>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>

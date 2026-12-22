@@ -1,4 +1,5 @@
 from decimal import Decimal
+from urllib.parse import urlencode
 
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
@@ -206,6 +207,7 @@ def _jornada_hoy_profesor(request, organizacion):
         "sesiones": sesiones,
         "gestion_url": f'{reverse("asistencias:sesiones_list")}?{_query_global(request)}',
         "modo_profesor": True,
+        "organizaciones_ids": organizaciones_ids,
     }
 
 
@@ -506,6 +508,14 @@ def construir_dashboard_general(request, *, organizacion):
         context.update(_seguimiento_estudiantes(request, organizaciones_academicas))
     elif getattr(request.user, "persona", None):
         context["jornada_hoy"] = _jornada_hoy_profesor(request, organizacion)
+        jornada = context["jornada_hoy"]
+        if jornada and len(jornada["organizaciones_ids"]) == 1:
+            ids = jornada["organizaciones_ids"]
+            context.update(_seguimiento_estudiantes(request, ids))
+            filtros = {k: request.GET[k] for k in ("periodo_mes", "periodo_anio") if request.GET.get(k)}
+            filtros.update(organizacion=ids[0], nuevo_pago=1)
+            cobros = reverse("personas:mis_cobros", args=[request.user.persona.pk])
+            context["registro_pago_url"] = f"{cobros}?{urlencode(filtros)}#registro-pago"
     if organizaciones_financieras:
         context["dashboard_financiero"] = _metricas_financieras(request, organizaciones_financieras)
     if organizaciones_personas:

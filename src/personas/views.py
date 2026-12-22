@@ -967,6 +967,7 @@ def persona_detail(request, pk, *, solo_cobros=False):
         filtros_limpios = request.GET.copy()
         filtros_limpios.pop("editar_pago", None)
         filtros_limpios.pop("revertir_pago", None)
+        filtros_limpios.pop("nuevo_pago", None)
         ruta = "personas:mis_cobros" if solo_cobros else "personas:persona_detail"
         perfil_url = f"{reverse(ruta, args=[pk])}?{filtros_limpios.urlencode()}#pagos-profesor"
 
@@ -1235,7 +1236,9 @@ def persona_detail(request, pk, *, solo_cobros=False):
             "form_reversa_docente": form_reversa,
             "perfil_pago_docente_url": perfil_url,
             "query_pago_docente": filtros_limpios.urlencode() if perfil_url else "",
-            "abrir_pago_profesor": bool(form_pago_profesor and form_pago_profesor.is_bound and form_pago_profesor.errors),
+            "abrir_pago_profesor": (
+                solo_cobros and request.GET.get("nuevo_pago") == "1"
+            ) or bool(form_pago_profesor and form_pago_profesor.is_bound and form_pago_profesor.errors),
         }
     )
     plantilla = "personas/mis_cobros.html" if solo_cobros else "personas/persona_detail.html"
